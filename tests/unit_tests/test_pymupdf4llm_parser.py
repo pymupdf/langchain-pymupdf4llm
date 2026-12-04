@@ -64,6 +64,7 @@ def test_page_mode_metadata_includes_page_numbers_and_total_pages() -> None:
     assert {doc.metadata["source"] for doc in docs} == {str(doc_path)}
     assert "Row 2, Col 2" in docs[0].page_content
     assert "Code Block and Image" in docs[1].page_content
+    assert 'print("Hello, World!")' in docs[1].page_content
 
 
 def test_single_mode_metadata_and_custom_pages_delimiter() -> None:
