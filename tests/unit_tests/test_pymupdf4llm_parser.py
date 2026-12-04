@@ -10,6 +10,7 @@ from typing import Literal, cast
 from unittest.mock import Mock
 
 import pymupdf
+import pymupdf4llm  # type: ignore[import-untyped]
 import pytest
 from langchain_core.document_loaders import BaseBlobParser, Blob
 from langchain_core.documents import Document
@@ -270,3 +271,16 @@ def test_use_layout_is_called_when_supported(monkeypatch: pytest.MonkeyPatch) ->
     assert parser._get_page_content_in_md(doc=object(), page=1) == "page markdown"  # type: ignore[arg-type]
     fake_use_layout.assert_called_once_with(True)
     fake_to_markdown.assert_called_once()
+
+
+def test_parsing_restores_the_global_layout_setting() -> None:
+    """Test parsing leaves pymupdf4llm's global layout setting as it was."""
+    pymupdf4llm.use_layout(True)
+    try:
+        parser = PyMuPDF4LLMParser(use_layout=False)
+        list(parser.lazy_parse(Blob.from_path(_DOCS_DIR_PATH / "sample_1.pdf")))
+
+        # PyMuPDF4LLM has no public getter, so read its private flag.
+        assert pymupdf4llm._use_layout is True
+    finally:
+        pymupdf4llm.use_layout(True)
