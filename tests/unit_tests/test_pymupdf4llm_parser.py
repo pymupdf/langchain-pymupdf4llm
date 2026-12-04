@@ -342,6 +342,17 @@ def test_wrong_or_missing_password_raises_value_error(
         list(parser.lazy_parse(Blob.from_path(encrypted_path)))
 
 
+def test_pdf_with_no_pages_raises_value_error(tmp_path: Path) -> None:
+    """Test a damaged PDF that opens with no pages fails clearly."""
+    damaged_path = tmp_path / "damaged.pdf"
+    damaged_path.write_bytes((_DOCS_DIR_PATH / "sample_1.pdf").read_bytes()[:3000])
+
+    parser = PyMuPDF4LLMParser()
+
+    with pytest.raises(ValueError, match="no pages"):
+        list(parser.lazy_parse(Blob.from_path(damaged_path)))
+
+
 def test_parsing_restores_the_global_layout_setting() -> None:
     """Test parsing leaves pymupdf4llm's global layout setting as it was."""
     pymupdf4llm.use_layout(True)
