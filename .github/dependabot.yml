@@ -1,0 +1,11 @@
+# Weekly PRs for new GitHub Actions versions (#35).
+# Python dependencies are left out: CI's weekly run already tests the newest ones.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns: ["*"]
