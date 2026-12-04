@@ -191,8 +191,12 @@ class PyMuPDF4LLMParser(BaseBlobParser):
             else:
                 doc = pymupdf.open(stream=file_path, filetype="pdf")  # type: ignore[no-untyped-call]
             with doc:
-                if doc.is_encrypted:
-                    doc.authenticate(self.password)  # type: ignore[no-untyped-call]
+                if doc.is_encrypted and not doc.authenticate(self.password):  # type: ignore[no-untyped-call]
+                    message = (
+                        "Could not open the encrypted PDF: "
+                        "the password is wrong or missing."
+                    )
+                    raise ValueError(message)
                 doc_metadata = self._extract_metadata(doc, blob)
                 full_content_md: list[str] = []
                 for page_number in range(len(doc)):
