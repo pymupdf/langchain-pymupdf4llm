@@ -196,6 +196,9 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                         "the password is wrong or missing."
                     )
                     raise ValueError(message)
+                if len(doc) == 0:
+                    message = "The PDF has no pages; it may be damaged."
+                    raise ValueError(message)
                 doc_metadata = self._extract_metadata(doc, blob)
                 full_content_md: list[str] = []
                 for page_number in range(len(doc)):
