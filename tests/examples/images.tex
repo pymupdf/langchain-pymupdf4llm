@@ -1,0 +1,29 @@
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage{float}
+\pagestyle{empty}
+\begin{document}
+
+Page with two images.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.5\textwidth]{sample.png}
+  \caption{Large image caption}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.25\textwidth]{sample.png}
+  \caption{Small image caption}
+\end{figure}
+
+\newpage
+\null
+\vfill
+\centering
+\includegraphics[width=0.8\textwidth]{sample.png}
+\vfill
+\null
+
+\end{document}

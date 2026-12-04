@@ -1,0 +1,48 @@
+\documentclass{article}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{pgffor}
+\begin{document}
+
+% Build the longtable body once, then insert it (the rows contain &, so a
+% loop cannot be used directly inside the table).
+\def\rows{}
+\foreach \n in {1,...,60}{%
+  \xdef\rows{\unexpanded\expandafter{\rows} Row \n\space & Long table cell \n\space \unexpanded{\\ \hline}}}
+
+\section*{Bordered table}
+\begin{tabular}{|l|l|l|}
+\hline
+Head A & Head B & Head C \\ \hline
+a1 & b1 & c1 \\ \hline
+a2 & b2 & c2 \\ \hline
+\end{tabular}
+
+\section*{Booktabs table}
+\begin{tabular}{lll}
+\toprule
+Fruit & Colour & Count \\
+\midrule
+Apple & Red & 11 \\
+Banana & Yellow & 22 \\
+\bottomrule
+\end{tabular}
+
+\section*{Merged cells}
+\begin{tabular}{|l|c|c|}
+\hline
+\multicolumn{3}{|c|}{Spanning title} \\ \hline
+\multirow{2}{*}{Tall cell} & x1 & y1 \\ \cline{2-3}
+ & x2 & y2 \\ \hline
+\end{tabular}
+
+\section*{Long table}
+\begin{longtable}{|l|l|}
+\hline
+Row id & Row text \\ \hline
+\endhead
+\rows
+\end{longtable}
+
+\end{document}
