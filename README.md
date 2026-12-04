@@ -37,6 +37,13 @@ description replacement when an image parser is provided.
 - LangChain Core v1.0.0 or higher
 - PyMuPDF4LLM v1.28.0 or higher
 
+## Versioning
+
+Our version number follows the PyMuPDF version a release is built and tested
+against, which is also the minimum PyMuPDF version it needs. A 4th number marks
+our own releases on top of that. For example, `2.2.0` needs PyMuPDF `>=2.2,<3`,
+and `2.2.0.1` is our first fix to it. See [docs/versioning.md](docs/versioning.md).
+
 ## Installation
 
 Install the package using pip:
@@ -200,4 +207,3 @@ Contributions are welcome. Please open an issue before submitting large pull req
 If you find this useful, please consider giving it a star — it helps others discover it!
 
 [![Star on GitHub](https://img.shields.io/github/stars/pymupdf/langchain-pymupdf4llm.svg?style=for-the-badge&label=Star&logo=github)](https://github.com/pymupdf/langchain-pymupdf4llm/)
-
