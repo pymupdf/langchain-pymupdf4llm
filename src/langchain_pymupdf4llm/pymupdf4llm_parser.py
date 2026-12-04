@@ -227,27 +227,34 @@ class PyMuPDF4LLMParser(BaseBlobParser):
         pymupdf4llm = _load_pymupdf4llm()
 
         use_layout = getattr(pymupdf4llm, "use_layout", None)
+        # use_layout() is a global switch with no public getter, so read the
+        # private flag to restore the host app's setting afterwards.
+        previous_layout = getattr(pymupdf4llm, "_use_layout", None)
         if callable(use_layout):
             use_layout(self.use_layout)
 
-        pymupdf4llm_params: dict[str, object] = {
-            **self.pymupdf4llm_kwargs,
-        }
-        pymupdf4llm_params.setdefault("graphics_limit", _DEFAULT_GRAPHICS_LIMIT)
+        try:
+            pymupdf4llm_params: dict[str, object] = {
+                **self.pymupdf4llm_kwargs,
+            }
+            pymupdf4llm_params.setdefault("graphics_limit", _DEFAULT_GRAPHICS_LIMIT)
 
-        if self.extract_images and self.images_parser:
-            return self._get_page_content_with_images(
-                doc=doc,
-                page=page,
-                pymupdf4llm_params=pymupdf4llm_params,
+            if self.extract_images and self.images_parser:
+                return self._get_page_content_with_images(
+                    doc=doc,
+                    page=page,
+                    pymupdf4llm_params=pymupdf4llm_params,
+                )
+
+            return _to_markdown(pymupdf4llm)(
+                doc,
+                pages=[page],
+                show_progress=False,
+                **pymupdf4llm_params,
             )
-
-        return _to_markdown(pymupdf4llm)(
-            doc,
-            pages=[page],
-            show_progress=False,
-            **pymupdf4llm_params,
-        )
+        finally:
+            if callable(use_layout) and previous_layout is not None:
+                use_layout(previous_layout)
 
     def _get_page_content_with_images(
         self,
