@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2 # setup-uv has no floating major tag
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Lockfile matches pyproject.toml
+        run: uv lock --check
+      # Later steps run even if an earlier one fails, so one run shows every problem.
+      - name: Install dependencies
+        if: ${{ !cancelled() }}
+        run: uv sync --frozen --all-groups
+      - name: Lint (ruff)
+        if: ${{ !cancelled() }}
+        run: uv run --frozen ruff check .
+      - name: Format (black)
+        if: ${{ !cancelled() }}
+        run: uv run --frozen black --check .
+      - name: Types (mypy)
+        if: ${{ !cancelled() }}
+        run: uv run --frozen mypy src
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Tests (with coverage)
+        run: uv run --frozen pytest --cov
+
+  # Re-resolves dependencies instead of using uv.lock. Catches version ranges
+  # that are too wide or too narrow, and new upstream releases that break us.
+  dependency-bounds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - resolution: lowest-direct
+            python-version: "3.10"
+          - resolution: highest
+            python-version: "3.13"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+      - name: Install dependencies (${{ matrix.resolution }})
+        run: uv sync --resolution ${{ matrix.resolution }}
+      - name: Tests
+        run: uv run --no-sync pytest
