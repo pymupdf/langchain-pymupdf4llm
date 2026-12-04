@@ -129,6 +129,28 @@ def test_extract_images_replaces_markdown_images_with_parser_output() -> None:
     assert "![](" not in docs[1].page_content
 
 
+def test_extract_images_escapes_closing_bracket_once() -> None:
+    """Test a closing bracket in image text gets a single backslash."""
+
+    class BracketParser(BaseBlobParser):
+        """Image parser returning text with a closing bracket."""
+
+        def lazy_parse(self, blob: Blob) -> Iterator[Document]:
+            """Return image text containing a closing bracket."""
+            del blob
+            yield Document(page_content="a]b")
+
+    parser = PyMuPDF4LLMParser(
+        mode="page",
+        extract_images=True,
+        images_parser=BracketParser(),
+    )
+
+    docs = list(parser.lazy_parse(Blob.from_path(_DOCS_DIR_PATH / "sample_1.pdf")))
+
+    assert r"![a\]b](#)" in docs[1].page_content
+
+
 @pytest.mark.parametrize(
     "conflicting_kwarg",
     [

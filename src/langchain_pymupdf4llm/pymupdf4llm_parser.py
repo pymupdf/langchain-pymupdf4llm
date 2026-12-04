@@ -279,7 +279,7 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                     image_blob = Blob.from_path(image_path)
                     image_text = next(
                         self.images_parser.lazy_parse(image_blob),
-                    ).page_content.replace("]", r"\\]")
+                    ).page_content.replace("]", "\\]")
                     img_md = f"![{image_text}](#)"
                     page_content_md = page_content_md.replace(
                         f"![]({img_path})",
