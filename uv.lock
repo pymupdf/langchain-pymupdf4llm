@@ -1026,6 +1026,7 @@ source = { editable = "." }
 dependencies = [
     { name = "langchain-core" },
     { name = "pymupdf" },
+    { name = "requests" },
 ]
 
 [package.dev-dependencies]
@@ -1054,6 +1055,7 @@ typing = [
 requires-dist = [
     { name = "langchain-core", specifier = ">=1.0.0,<2.0.0" },
     { name = "pymupdf", specifier = ">=2.2.0,<3.0.0" },
+    { name = "requests", specifier = ">=2.32.0,<3.0.0" },
 ]
 
 [package.metadata.requires-dev]
