@@ -250,7 +250,7 @@ def test_password_authenticates_only_encrypted_documents(
             return True
 
     fake_doc = FakeDoc(encrypted=is_encrypted)
-    fake_to_markdown = Mock(return_value="page markdown\n-----\n\n")
+    fake_to_markdown = Mock(return_value="page markdown")
     fake_module = SimpleNamespace(to_markdown=fake_to_markdown)
     monkeypatch.setitem(sys.modules, "pymupdf4llm", fake_module)
     monkeypatch.setattr(pymupdf, "open", Mock(return_value=fake_doc))

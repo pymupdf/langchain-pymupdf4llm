@@ -19,7 +19,6 @@ from langchain_core.documents import Document
 
 _DEFAULT_PAGES_DELIMITER = "\n-----\n\n"
 _STD_METADATA_KEYS = {"source", "total_pages", "creationdate", "creator", "producer"}
-_TRAILING_PAGE_DELIMITER = "\n-----\n\n"
 _CONFLICTING_IMAGE_KWARGS = {"ignore_images", "ignore_graphics"}
 _UNSUPPORTED_KWARGS = {
     "write_images",
@@ -201,7 +200,6 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                 full_content_md: list[str] = []
                 for page_number in range(len(doc)):
                     all_text_md = self._get_page_content_in_md(doc, page_number)
-                    all_text_md = all_text_md.removesuffix(_TRAILING_PAGE_DELIMITER)
                     if self.mode == "page":
                         yield Document(
                             page_content=all_text_md,
