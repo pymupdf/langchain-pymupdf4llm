@@ -184,12 +184,13 @@ uv run --group test python -m pytest --force-enable-socket -m network
 
 ## Creating Test Documents
 
-To recreate the example PDF documents from LaTeX with deterministic PDF metadata:
+To recreate the example PDF documents from LaTeX:
 
 ```bash
-cd ./tests/examples
-SOURCE_DATE_EPOCH=1704067200 FORCE_SOURCE_DATE=1 pdflatex -interaction=nonstopmode sample_1.tex
+./tests/examples/build_pdfs.sh
 ```
+
+The script rebuilds every `.tex` file in `tests/examples` with fixed dates, so rebuilding gives identical files. It uses `pdflatex` when it is installed (as in the devcontainer) and otherwise runs it in Docker. CI uses the committed PDFs and does not need LaTeX.
 
 ## Jupyter Notebooks
 
