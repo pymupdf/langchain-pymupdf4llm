@@ -23,7 +23,7 @@ classifiers = [
 ]
 dependencies = [
   "langchain-core>=1.0.0,<2.0.0",
-  "pymupdf4llm==1.28.0",
+  "pymupdf>=2.2.0,<3.0.0",
 ]
 
 [project.urls]
