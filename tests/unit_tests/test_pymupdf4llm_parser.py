@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Literal, cast
+from typing import Literal, Self, cast
 from unittest.mock import Mock
 
 import pymupdf
@@ -130,6 +130,28 @@ def test_extract_images_replaces_markdown_images_with_parser_output() -> None:
     assert "![](" not in docs[1].page_content
 
 
+def test_extract_images_escapes_closing_bracket_once() -> None:
+    """Test a closing bracket in image text gets a single backslash."""
+
+    class BracketParser(BaseBlobParser):
+        """Image parser returning text with a closing bracket."""
+
+        def lazy_parse(self, blob: Blob) -> Iterator[Document]:
+            """Return image text containing a closing bracket."""
+            del blob
+            yield Document(page_content="a]b")
+
+    parser = PyMuPDF4LLMParser(
+        mode="page",
+        extract_images=True,
+        images_parser=BracketParser(),
+    )
+
+    docs = list(parser.lazy_parse(Blob.from_path(_DOCS_DIR_PATH / "sample_1.pdf")))
+
+    assert r"![a\]b](#)" in docs[1].page_content
+
+
 @pytest.mark.parametrize(
     "conflicting_kwarg",
     [
@@ -214,11 +236,18 @@ def test_password_authenticates_only_encrypted_documents(
             self.metadata: dict[str, str] = {}
             self.auth_calls: list[str | None] = []
 
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
         def __len__(self) -> int:
             return 1
 
-        def authenticate(self, password: str | None) -> None:
+        def authenticate(self, password: str | None) -> bool:
             self.auth_calls.append(password)
+            return True
 
     fake_doc = FakeDoc(encrypted=is_encrypted)
     fake_to_markdown = Mock(return_value="page markdown\n-----\n\n")
@@ -271,6 +300,46 @@ def test_use_layout_is_called_when_supported(monkeypatch: pytest.MonkeyPatch) ->
     assert parser._get_page_content_in_md(doc=object(), page=1) == "page markdown"  # type: ignore[arg-type]
     fake_use_layout.assert_called_once_with(True)
     fake_to_markdown.assert_called_once()
+
+
+def test_document_is_closed_after_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test the opened PDF is closed once parsing is finished."""
+    opened: list[pymupdf.Document] = []
+    real_open = cast("Callable[..., pymupdf.Document]", pymupdf.open)
+
+    def recording_open(*args: object, **kwargs: object) -> pymupdf.Document:
+        doc = real_open(*args, **kwargs)
+        opened.append(doc)
+        return doc
+
+    monkeypatch.setattr(pymupdf, "open", recording_open)
+
+    blob = Blob.from_path(_DOCS_DIR_PATH / "sample_1.pdf")
+    list(PyMuPDF4LLMParser().lazy_parse(blob))
+
+    assert len(opened) == 1
+    assert opened[0].is_closed
+
+
+@pytest.mark.parametrize("password", ["wrong-password", None])
+def test_wrong_or_missing_password_raises_value_error(
+    password: str | None,
+    tmp_path: Path,
+) -> None:
+    """Test an encrypted PDF with a wrong or missing password fails clearly."""
+    encrypted_path = tmp_path / "encrypted.pdf"
+    with pymupdf.open(_DOCS_DIR_PATH / "sample_1.pdf") as doc:
+        doc.save(
+            encrypted_path,
+            encryption=pymupdf.PDF_ENCRYPT_AES_256,
+            user_pw="right-password",
+            owner_pw="owner-password",
+        )
+
+    parser = PyMuPDF4LLMParser(password=password)
+
+    with pytest.raises(ValueError, match="password is wrong or missing"):
+        list(parser.lazy_parse(Blob.from_path(encrypted_path)))
 
 
 def test_parsing_restores_the_global_layout_setting() -> None:
