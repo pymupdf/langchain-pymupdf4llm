@@ -1,0 +1,42 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{hyperref}
+\begin{document}
+
+\section{Alpha Heading}
+\subsection{Beta Subheading}
+\subsubsection{Gamma Subsubheading}
+
+Plain paragraph with \textbf{boldword}, \textit{italicword} and \texttt{monoword} styles.
+
+\begin{enumerate}
+  \item Ordered first
+  \begin{enumerate}
+    \item Ordered nested one
+    \item Ordered nested two
+  \end{enumerate}
+  \item Ordered second
+\end{enumerate}
+
+\begin{itemize}
+  \item Bullet first
+  \begin{itemize}
+    \item Bullet nested one
+    \item Bullet nested two
+  \end{itemize}
+  \item Bullet second
+\end{itemize}
+
+Visit \href{https://example.com/linktarget}{the linked text} or the bare address \url{https://example.org/bare}.
+
+A sentence with a footnote.\footnote{Footnote body text here.}
+
+Accents: caf\'e na\"ive \"uber \AA ngstr\"om.
+
+Ligatures: office fluffy efficient.
+
+{\lefthyphenmin=100 \hyphenpenalty=-10000 Hyphenation: the word extra\-ordinarily is split here across two lines.\par}
+
+\end{document}

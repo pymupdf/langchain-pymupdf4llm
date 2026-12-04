@@ -125,4 +125,5 @@ addopts = "--strict-markers --strict-config --disable-socket -m 'not network' --
 markers = [
   "integration: tests that exercise integrated package behavior without public network access",
   "network: tests that require public network access and must be run explicitly",
+  "e2e: tests that parse the real example PDFs in tests/examples",
 ]

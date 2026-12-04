@@ -1,0 +1,25 @@
+\documentclass{article}
+\usepackage{multicol}
+\usepackage{fancyhdr}
+\usepackage{pdflscape}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{Running header text}
+\fancyfoot[C]{Running footer page \thepage}
+\begin{document}
+
+\section*{Two columns}
+\begin{multicols}{2}
+Left column alpha one. Left column alpha two. Left column alpha three. Left column alpha four. Left column alpha five. Left column alpha six. Left column alpha seven. Left column alpha eight.
+\columnbreak
+Right column omega one. Right column omega two. Right column omega three. Right column omega four. Right column omega five. Right column omega six. Right column omega seven. Right column omega eight.
+\end{multicols}
+
+\newpage
+\null\thispagestyle{empty}\newpage
+
+\begin{landscape}
+Landscape page body text.
+\end{landscape}
+
+\end{document}
