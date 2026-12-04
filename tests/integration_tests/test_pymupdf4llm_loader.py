@@ -63,8 +63,6 @@ def test_pymupdf4llm_loader(
     expected_output_doc_count: int,
     expected_content_substring: str,
 ) -> None:
-    
-    print("file_path", file_path)
     """Test loading PDFs from local paths."""
     loader = PyMuPDF4LLMLoader(
         file_path=file_path,
@@ -96,8 +94,6 @@ def test_loader_single_mode_respects_pages_delimiter() -> None:
         pages_delimiter=pages_delimiter,
     )
     docs = list(loader.lazy_load())
-
-    print(docs[0].page_content)
 
     assert len(docs) == 1
     assert docs[0].page_content.count(pages_delimiter) == 1

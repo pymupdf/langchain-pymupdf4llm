@@ -41,7 +41,7 @@ def test_base_loader_rejects_invalid_file_path() -> None:
         ("https://example.test/file.pdf", True),
         ("s3://bucket/key.pdf", True),
         ("not-a-url", False),
-        ("/tmp/file.pdf", False),
+        ("/data/file.pdf", False),
     ],
 )
 def test_url_validation_helper(url: str, expected: bool) -> None:
