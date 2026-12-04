@@ -130,6 +130,14 @@ To silence PyMuPDF messages across your app, use `pymupdf.set_messages`.
 loader = PyMuPDF4LLMLoader("test.pdf", use_ocr=False)
 ```
 
+### Page numbers and footers
+
+Footers, such as page numbers, are included in the page text by default. To leave them out, pass `footer=False`. This works only with layout on (the default); with `use_layout=False`, PyMuPDF ignores the option and prints a warning.
+
+```python
+loader = PyMuPDF4LLMLoader("test.pdf", footer=False)
+```
+
 ## Development
 
 Open the workspace in the devcontainer, then install dependencies manually:
