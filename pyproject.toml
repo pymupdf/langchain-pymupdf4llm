@@ -54,6 +54,9 @@ typing = [
 
 [tool.uv]
 default-groups = ["test"]
+# onnxruntime 1.24.3 claims Python 3.10 support but ships no 3.10 wheels (#27).
+# Remove this when we drop Python 3.10 (see #21).
+constraint-dependencies = ["onnxruntime<1.24; python_version < '3.11'"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/langchain_pymupdf4llm"]
