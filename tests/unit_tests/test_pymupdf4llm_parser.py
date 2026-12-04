@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Literal, cast
+from typing import Literal, Self, cast
 from unittest.mock import Mock
 
 import pymupdf
@@ -213,6 +213,12 @@ def test_password_authenticates_only_encrypted_documents(
             self.metadata: dict[str, str] = {}
             self.auth_calls: list[str | None] = []
 
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
         def __len__(self) -> int:
             return 1
 
@@ -270,3 +276,22 @@ def test_use_layout_is_called_when_supported(monkeypatch: pytest.MonkeyPatch) ->
     assert parser._get_page_content_in_md(doc=object(), page=1) == "page markdown"  # type: ignore[arg-type]
     fake_use_layout.assert_called_once_with(True)
     fake_to_markdown.assert_called_once()
+
+
+def test_document_is_closed_after_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test the opened PDF is closed once parsing is finished."""
+    opened: list[pymupdf.Document] = []
+    real_open = cast("Callable[..., pymupdf.Document]", pymupdf.open)
+
+    def recording_open(*args: object, **kwargs: object) -> pymupdf.Document:
+        doc = real_open(*args, **kwargs)
+        opened.append(doc)
+        return doc
+
+    monkeypatch.setattr(pymupdf, "open", recording_open)
+
+    blob = Blob.from_path(_DOCS_DIR_PATH / "sample_1.pdf")
+    list(PyMuPDF4LLMParser().lazy_parse(blob))
+
+    assert len(opened) == 1
+    assert opened[0].is_closed

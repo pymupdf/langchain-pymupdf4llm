@@ -190,28 +190,29 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                 doc = pymupdf.open(file_path)  # type: ignore[no-untyped-call]
             else:
                 doc = pymupdf.open(stream=file_path, filetype="pdf")  # type: ignore[no-untyped-call]
-            if doc.is_encrypted:
-                doc.authenticate(self.password)  # type: ignore[no-untyped-call]
-            doc_metadata = self._extract_metadata(doc, blob)
-            full_content_md: list[str] = []
-            for page_number in range(len(doc)):
-                all_text_md = self._get_page_content_in_md(doc, page_number)
-                all_text_md = all_text_md.removesuffix(_TRAILING_PAGE_DELIMITER)
-                if self.mode == "page":
-                    yield Document(
-                        page_content=all_text_md,
-                        metadata=_validate_metadata(
-                            doc_metadata | {"page": page_number},
-                        ),
-                    )
-                else:
-                    full_content_md.append(all_text_md)
+            with doc:
+                if doc.is_encrypted:
+                    doc.authenticate(self.password)  # type: ignore[no-untyped-call]
+                doc_metadata = self._extract_metadata(doc, blob)
+                full_content_md: list[str] = []
+                for page_number in range(len(doc)):
+                    all_text_md = self._get_page_content_in_md(doc, page_number)
+                    all_text_md = all_text_md.removesuffix(_TRAILING_PAGE_DELIMITER)
+                    if self.mode == "page":
+                        yield Document(
+                            page_content=all_text_md,
+                            metadata=_validate_metadata(
+                                doc_metadata | {"page": page_number},
+                            ),
+                        )
+                    else:
+                        full_content_md.append(all_text_md)
 
-            if self.mode == "single":
-                yield Document(
-                    page_content=self.pages_delimiter.join(full_content_md),
-                    metadata=_validate_metadata(doc_metadata),
-                )
+                if self.mode == "single":
+                    yield Document(
+                        page_content=self.pages_delimiter.join(full_content_md),
+                        metadata=_validate_metadata(doc_metadata),
+                    )
 
     def _get_page_content_in_md(
         self,
