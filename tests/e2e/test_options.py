@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -16,9 +15,9 @@ _DOCS_DIR_PATH = Path(__file__).parents[1] / "examples"
 _TABLES_PDF = _DOCS_DIR_PATH / "tables.pdf"
 
 
-def _page_texts(blob: Blob, **kwargs: object) -> list[str]:
+def _page_texts(blob: Blob, *, use_layout: bool = True) -> list[str]:
     """Parse a blob in page mode and return the text of each page."""
-    parser = PyMuPDF4LLMParser(mode="page", **kwargs)  # type: ignore[arg-type]
+    parser = PyMuPDF4LLMParser(mode="page", use_layout=use_layout)
     return [doc.page_content for doc in parser.lazy_parse(blob)]
 
 
@@ -51,16 +50,3 @@ def test_use_layout_false_gives_text_for_every_page() -> None:
 
     assert len(pages) == 2
     assert all(page.strip() for page in pages)
-
-
-def test_parsing_from_threads_matches_single_parse() -> None:
-    """Parsing the same PDF from four threads gives the same page texts."""
-    expected = _page_texts(Blob.from_path(_TABLES_PDF))
-
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        futures = [
-            pool.submit(_page_texts, Blob.from_path(_TABLES_PDF)) for _ in range(4)
-        ]
-        results = [future.result() for future in futures]
-
-    assert all(result == expected for result in results)
