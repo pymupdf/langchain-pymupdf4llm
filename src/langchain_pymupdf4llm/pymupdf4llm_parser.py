@@ -95,8 +95,8 @@ def _load_pymupdf4llm() -> ModuleType:
         return importlib.import_module("pymupdf4llm")
     except ImportError as exc:
         message = (
-            "pymupdf4llm package not found, please install it with "
-            "`pip install pymupdf4llm`"
+            "pymupdf4llm module not found, please install PyMuPDF with "
+            "`pip install pymupdf`"
         )
         raise ImportError(message) from exc
 

@@ -4,19 +4,18 @@ build-backend = "hatchling.build"
 
 [project]
 name = "langchain-pymupdf4llm"
-version = "1.28.0"
+version = "2.2.0"
 description = "An integration package connecting PyMuPDF4LLM to LangChain"
 readme = "README.md"
 license = { file = "LICENSE" }
 authors = [
   { name = "Artifex Software, Inc.", email = "info@artifex.com" },
 ]
-requires-python = ">=3.10.0,<4.0.0"
+requires-python = ">=3.11.0,<4.0.0"
 classifiers = [
   "Intended Audience :: Developers",
   "License :: OSI Approved :: GNU Affero General Public License v3",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -24,7 +23,8 @@ classifiers = [
 ]
 dependencies = [
   "langchain-core>=1.0.0,<2.0.0",
-  "pymupdf4llm==1.28.0",
+  "pymupdf>=2.2.0,<3.0.0",
+  "requests>=2.32.0,<3.0.0",
 ]
 
 [project.urls]
@@ -54,20 +54,17 @@ typing = [
 
 [tool.uv]
 default-groups = ["test"]
-# onnxruntime 1.24.3 claims Python 3.10 support but ships no 3.10 wheels (#27).
-# Remove this when we drop Python 3.10 (see #21).
-constraint-dependencies = ["onnxruntime<1.24; python_version < '3.11'"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/langchain_pymupdf4llm"]
 
 [tool.black]
 line-length = 88
-target-version = ["py310", "py311", "py312", "py313"]
+target-version = ["py311", "py312", "py313"]
 
 [tool.mypy]
 strict = true
-python_version = "3.10"
+python_version = "3.11"
 warn_unused_configs = true
 
 [tool.coverage.run]
@@ -84,7 +81,7 @@ show_missing = true
 
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py311"
 extend-exclude = ["notebooks/*.ipynb"]
 
 [tool.ruff.format]
