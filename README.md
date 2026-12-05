@@ -119,6 +119,46 @@ docs = loader.load()
 print(docs[0].page_content[0:])
 ```
 
+### Image parser failures
+
+If the image parser fails on one image (for example, an LLM call with an expired API token), the whole document fails to load. To keep going, wrap your image parser in one that catches the error and returns placeholder text:
+
+```python
+import logging
+from collections.abc import Iterator
+
+from langchain_core.document_loaders import BaseBlobParser, Blob
+from langchain_core.documents import Document
+
+from langchain_pymupdf4llm import PyMuPDF4LLMLoader
+
+logger = logging.getLogger(__name__)
+
+
+class SafeImageParser(BaseBlobParser):
+    """Wrap an image parser so that one failed image does not fail the whole PDF."""
+
+    def __init__(self, parser: BaseBlobParser) -> None:
+        self.parser = parser
+
+    def lazy_parse(self, blob: Blob) -> Iterator[Document]:
+        try:
+            docs = list(self.parser.lazy_parse(blob))
+        except Exception:
+            logger.exception("Could not parse image %s", blob.source)
+            docs = [Document(page_content="Image could not be described")]
+        yield from docs
+
+
+loader = PyMuPDF4LLMLoader(
+    "test.pdf",
+    extract_images=True,
+    images_parser=SafeImageParser(my_image_parser),
+)
+```
+
+To handle expired tokens, refresh your model's credentials in the `except` block and call `self.parser.lazy_parse(blob)` again before using the placeholder. The wrapper works with any LangChain loader that takes an `images_parser`.
+
 ### OCR messages
 
 PyMuPDF prints "Warning: RapidOCR is missing" when the RapidOCR engine is not
