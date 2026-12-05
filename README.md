@@ -222,6 +222,12 @@ network tests explicitly:
 uv run --group test python -m pytest --force-enable-socket -m network
 ```
 
+Docker tests start a real MinIO container and need Docker. To run them:
+
+```bash
+uv run --group test python -m pytest -m docker
+```
+
 ## Creating Test Documents
 
 To recreate the example PDF documents from LaTeX:
