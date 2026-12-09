@@ -41,6 +41,13 @@ description replacement when an image parser is provided.
 
 If you need PyMuPDF 1.x or Python 3.10, use `langchain-pymupdf4llm<2`.
 
+## Versioning
+
+Our version number follows the PyMuPDF version a release is built and tested
+against, which is also the minimum PyMuPDF version it needs. A 4th number marks
+our own releases on top of that. For example, `2.2.0` needs PyMuPDF `>=2.2,<3`,
+and `2.2.0.1` is our first fix to it. See [docs/versioning.md](docs/versioning.md).
+
 ## Installation
 
 Install the package using pip:
