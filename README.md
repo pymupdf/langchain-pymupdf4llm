@@ -235,6 +235,12 @@ Docker tests start a real MinIO container and need Docker. To run them:
 uv run --group test python -m pytest -m docker
 ```
 
+## Releasing
+
+1. Set the new `version` in `pyproject.toml` and merge it to `main`.
+2. Create a GitHub release with a tag that matches that version exactly (for example `2.2.0`), and write the release notes.
+3. Publishing the release runs the Release workflow. It checks that the tag matches the version, builds the package, and uploads it to PyPI after a maintainer approves the `pypi` environment.
+
 ## Creating Test Documents
 
 To recreate the example PDF documents from LaTeX:
