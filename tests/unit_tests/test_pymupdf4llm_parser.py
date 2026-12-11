@@ -165,8 +165,8 @@ def test_conflicting_image_kwargs(conflicting_kwarg: str) -> None:
     with pytest.raises(
         ValueError,
         match=(
-            f"PyMuPDF4LLM argument: {conflicting_kwarg} cannot be set to True "
-            "when extract_images is True."
+            f"PyMuPDF4LLM argument: {conflicting_kwarg} is managed by the parser "
+            "and cannot be passed when extract_images is True."
         ),
     ):
         PyMuPDF4LLMParser(
@@ -186,6 +186,7 @@ def test_conflicting_image_kwargs(conflicting_kwarg: str) -> None:
         "page_chunks",
         "extract_words",
         "show_progress",
+        "pages",
     ],
 )
 def test_unsupported_kwargs(unsupported_kwarg: str) -> None:
@@ -193,7 +194,10 @@ def test_unsupported_kwargs(unsupported_kwarg: str) -> None:
     kwargs = {unsupported_kwarg: True}
     with pytest.raises(
         ValueError,
-        match=f"PyMuPDF4LLM argument: {unsupported_kwarg} cannot be set to True.",
+        match=(
+            f"PyMuPDF4LLM argument: {unsupported_kwarg} is managed by the parser "
+            "and cannot be passed."
+        ),
     ):
         PyMuPDF4LLMParser(**kwargs)  # type: ignore[arg-type]
 
@@ -364,3 +368,33 @@ def test_parsing_restores_the_global_layout_setting() -> None:
         assert pymupdf4llm._use_layout is True
     finally:
         pymupdf4llm.use_layout(True)
+
+
+def test_bytes_blob_metadata_source_is_empty() -> None:
+    """Test a blob without a path gets an empty source, not the string 'None'."""
+    data = (_DOCS_DIR_PATH / "sample_1.pdf").read_bytes()
+
+    docs = list(PyMuPDF4LLMParser().lazy_parse(Blob.from_data(data)))
+
+    assert docs[0].metadata["source"] == ""
+    assert docs[0].metadata["file_path"] == ""
+
+
+def test_pages_kwarg_is_rejected_at_init() -> None:
+    """Test pages= fails at init instead of at parse time."""
+    with pytest.raises(
+        ValueError,
+        match="PyMuPDF4LLM argument: pages is managed by the parser",
+    ):
+        PyMuPDF4LLMParser(pages=[0])  # type: ignore[call-arg]
+
+
+def test_unsupported_kwarg_message_with_false_value() -> None:
+    """Test the rejection message does not say 'cannot be set to True'."""
+    with pytest.raises(
+        ValueError,
+        match="PyMuPDF4LLM argument: show_progress is managed by the parser",
+    ) as excinfo:
+        PyMuPDF4LLMParser(show_progress=False)
+
+    assert "cannot be set to True" not in str(excinfo.value)

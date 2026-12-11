@@ -28,6 +28,7 @@ _UNSUPPORTED_KWARGS = {
     "page_chunks",
     "extract_words",
     "show_progress",
+    "pages",
 }
 _DEFAULT_GRAPHICS_LIMIT = 5000
 
@@ -172,12 +173,15 @@ class PyMuPDF4LLMParser(BaseBlobParser):
         )
         for key in conflicting_image_kwargs:
             message = (
-                f"PyMuPDF4LLM argument: {key} cannot be set to True when "
-                "extract_images is True."
+                f"PyMuPDF4LLM argument: {key} is managed by the parser and "
+                "cannot be passed when extract_images is True."
             )
             raise ValueError(message)
         for key in _UNSUPPORTED_KWARGS & pymupdf4llm_kwargs.keys():
-            message = f"PyMuPDF4LLM argument: {key} cannot be set to True."
+            message = (
+                f"PyMuPDF4LLM argument: {key} is managed by the parser and "
+                "cannot be passed."
+            )
             raise ValueError(message)
 
     def lazy_parse(self, blob: Blob) -> Iterator[Document]:
@@ -307,8 +311,8 @@ class PyMuPDF4LLMParser(BaseBlobParser):
             "producer": "PyMuPDF4LLM",
             "creator": "PyMuPDF4LLM",
             "creationdate": "",
-            "source": blob.source,
-            "file_path": blob.source,
+            "source": blob.source or "",
+            "file_path": blob.source or "",
             "total_pages": len(doc),
         }
         doc_metadata = doc.metadata or {}
