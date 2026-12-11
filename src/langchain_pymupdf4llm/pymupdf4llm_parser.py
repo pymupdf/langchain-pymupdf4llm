@@ -285,9 +285,16 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                 image_path = Path(img_path)
                 if image_path.exists():
                     image_blob = Blob.from_path(image_path)
-                    image_text = next(
+                    image_doc = next(
                         self.images_parser.lazy_parse(image_blob),
-                    ).page_content.replace("]", "\\]")
+                        None,
+                    )
+                    # An image parser that yields nothing leaves the alt text empty.
+                    image_text = (
+                        ""
+                        if image_doc is None
+                        else image_doc.page_content.replace("]", "\\]")
+                    )
                     img_md = f"![{image_text}](#)"
                     page_content_md = page_content_md.replace(
                         f"![]({img_path})",

@@ -51,3 +51,30 @@ def test_image_only_page_gives_empty_text() -> None:
 
     assert len(docs) == 2
     assert docs[1].page_content.strip() == ""
+
+
+class EmptyImageParser(BaseBlobParser):
+    """Image parser that yields no document for any image."""
+
+    def lazy_parse(self, blob: Blob) -> Iterator[Document]:
+        """Yield nothing."""
+        del blob
+        return iter(())
+
+
+def test_image_parser_without_output_keeps_document() -> None:
+    """Test an image parser that yields nothing does not fail the document."""
+    parser = PyMuPDF4LLMParser(
+        mode="page",
+        extract_images=True,
+        images_parser=EmptyImageParser(),
+    )
+
+    docs = list(parser.lazy_parse(Blob.from_path(_IMAGES_PDF)))
+
+    assert len(docs) == 2
+    page_1 = docs[0].page_content
+    assert page_1.count("![](#)") == 2
+    assert "![](/" not in page_1
+    assert "Large image caption" in page_1
+    assert "Small image caption" in page_1
