@@ -51,3 +51,20 @@ def test_image_only_page_gives_empty_text() -> None:
 
     assert len(docs) == 2
     assert docs[1].page_content.strip() == ""
+
+
+@pytest.mark.parametrize("use_layout", [True, False])
+def test_bytes_blob_with_images_is_parsed(use_layout: bool) -> None:
+    """Test a bytes blob (e.g. a URL download) with images is parsed."""
+    parser = PyMuPDF4LLMParser(
+        mode="single",
+        extract_images=True,
+        images_parser=FakeImageParser(),
+        use_layout=use_layout,
+    )
+
+    docs = list(parser.lazy_parse(Blob.from_data(_IMAGES_PDF.read_bytes())))
+
+    assert len(docs) == 1
+    assert docs[0].page_content.count("![FAKE IMAGE TEXT](#)") == 3
+    assert "![](" not in docs[0].page_content
