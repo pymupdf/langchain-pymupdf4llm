@@ -127,3 +127,22 @@ def test_loader_uses_blob_from_data_for_web_sources(
     assert call_args.kwargs["path"] == web_source
     assert len(docs) == 1
     assert "blob" in docs[0].metadata
+
+
+def test_loader_rejects_s3_url_with_clear_message(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test s3:// URLs fail fast with guidance instead of a missing-file error."""
+    get = Mock()
+    monkeypatch.setattr(loader_module.requests, "get", get)
+
+    with pytest.raises(
+        ValueError,
+        match=(
+            r"s3:// URL s3://bucket/key\.pdf is not supported; "
+            r"pass a presigned https URL"
+        ),
+    ):
+        PyMuPDF4LLMLoader(file_path="s3://bucket/key.pdf")
+
+    get.assert_not_called()
