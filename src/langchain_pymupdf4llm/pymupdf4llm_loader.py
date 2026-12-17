@@ -42,6 +42,13 @@ class BasePDFLoader(BaseLoader):
         self.web_path: str | None = None
         self.headers = dict(headers) if headers is not None else None
 
+        if self._is_s3_url(self.file_path):
+            message = (
+                f"s3:// URL {self.file_path} is not supported; "
+                "pass a presigned https URL instead"
+            )
+            raise ValueError(message)
+
         if not Path(self.file_path).is_file() and self._is_valid_url(self.file_path):
             self.temp_dir: tempfile.TemporaryDirectory[str] = (
                 tempfile.TemporaryDirectory()
@@ -51,21 +58,20 @@ class BasePDFLoader(BaseLoader):
                 suffix = Path(urlparse(self.file_path).path).name
             temp_pdf = Path(self.temp_dir.name) / f"tmp{suffix}"
             self.web_path = self.file_path
-            if not self._is_s3_url(self.file_path):
-                response = requests.get(
-                    self.file_path,
-                    headers=self.headers,
-                    timeout=_REQUEST_TIMEOUT_SECONDS,
+            response = requests.get(
+                self.file_path,
+                headers=self.headers,
+                timeout=_REQUEST_TIMEOUT_SECONDS,
+            )
+            if response.status_code != requests.codes.ok:
+                message = (
+                    "Check the URL of your file; returned status code "
+                    f"{response.status_code}"
                 )
-                if response.status_code != requests.codes.ok:
-                    message = (
-                        "Check the URL of your file; returned status code "
-                        f"{response.status_code}"
-                    )
-                    raise ValueError(message)
+                raise ValueError(message)
 
-                temp_pdf.write_bytes(response.content)
-                self.file_path = str(temp_pdf)
+            temp_pdf.write_bytes(response.content)
+            self.file_path = str(temp_pdf)
         elif not Path(self.file_path).is_file():
             message = f"File path {self.file_path} is not a valid file or URL"
             raise ValueError(message)
