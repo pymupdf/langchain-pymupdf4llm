@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -68,3 +69,19 @@ def test_bytes_blob_with_images_is_parsed(use_layout: bool) -> None:
     assert len(docs) == 1
     assert docs[0].page_content.count("![FAKE IMAGE TEXT](#)") == 3
     assert "![](" not in docs[0].page_content
+
+
+def test_images_replaced_when_filename_has_parentheses(tmp_path: Path) -> None:
+    """Test images are described when the PDF filename contains parentheses."""
+    pdf_path = tmp_path / "report (1).pdf"
+    shutil.copy(_IMAGES_PDF, pdf_path)
+    parser = PyMuPDF4LLMParser(
+        mode="single",
+        extract_images=True,
+        images_parser=FakeImageParser(),
+        use_layout=False,
+    )
+
+    docs = list(parser.lazy_parse(Blob.from_path(pdf_path)))
+
+    assert docs[0].page_content.count("![FAKE IMAGE TEXT](#)") == 3
