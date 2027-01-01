@@ -218,6 +218,39 @@ def test_valid_pymupdf4llm_kwargs(
     PyMuPDF4LLMParser(**kwargs)  # type: ignore[arg-type]
 
 
+def test_ignored_options_log_one_warning(caplog: pytest.LogCaptureFixture) -> None:
+    """Test options that layout mode ignores are named in a single warning."""
+    PyMuPDF4LLMParser(margins=50, tabel_output="html", use_ocr=False)
+
+    assert len(caplog.messages) == 1
+    assert caplog.records[0].levelname == "WARNING"
+    assert "margins" in caplog.text
+    assert "tabel_output" in caplog.text
+    assert "use_ocr" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param({}, id="defaults"),
+        pytest.param(
+            {"footer": False, "use_ocr": False, "table_output": "html"},
+            id="layout-options",
+        ),
+        pytest.param({"use_layout": False, "margins": 50}, id="layout-off"),
+    ],
+)
+def test_used_options_log_no_warning(
+    kwargs: dict[str, object],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test options the selected backend uses do not log a warning."""
+    parser = PyMuPDF4LLMParser(**kwargs)  # type: ignore[arg-type]
+    list(parser.lazy_parse(Blob.from_path(_DOCS_DIR_PATH / "text.pdf")))
+
+    assert caplog.messages == []
+
+
 @pytest.mark.parametrize(
     ("is_encrypted", "expected_auth_calls"),
     [
