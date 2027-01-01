@@ -104,7 +104,7 @@ def test_loader_http_url(monkeypatch: pytest.MonkeyPatch) -> None:
         ),
         pytest.param(
             "https://example.test/text.pdf"
-            "?id=42&token=secret&name=a%20b&access_token=secret&empty=#page=1",
+            "?id=42&token=secret&name=a%20b&auth_token=secret&empty=#page=1",
             "https://example.test/text.pdf?id=42&name=a%20b&empty=#page=1",
             id="tokens-between-other-parameters",
         ),
