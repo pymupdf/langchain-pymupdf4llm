@@ -278,6 +278,10 @@ class PyMuPDF4LLMParser(BaseBlobParser):
         with TemporaryDirectory() as temp_dir:
             pymupdf4llm_params["write_images"] = True
             pymupdf4llm_params["image_path"] = temp_dir
+            # With layout off, image file names come from the document name, which
+            # is missing for bytes input and can contain ")", which breaks the image
+            # link. The images go to a private temp dir, so a fixed name is safe.
+            pymupdf4llm_params["filename"] = "document"
             page_content_md = _to_markdown(pymupdf4llm)(
                 doc,
                 pages=[page],
@@ -289,9 +293,16 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                 image_path = Path(img_path)
                 if image_path.exists():
                     image_blob = Blob.from_path(image_path)
-                    image_text = next(
+                    image_doc = next(
                         self.images_parser.lazy_parse(image_blob),
-                    ).page_content.replace("]", "\\]")
+                        None,
+                    )
+                    # An image parser that yields nothing leaves the alt text empty.
+                    image_text = (
+                        ""
+                        if image_doc is None
+                        else image_doc.page_content.replace("]", "\\]")
+                    )
                     img_md = f"![{image_text}](#)"
                     page_content_md = page_content_md.replace(
                         f"![]({img_path})",

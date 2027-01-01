@@ -94,6 +94,6 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
       - name: Install dependencies (${{ matrix.resolution }})
-        run: uv sync --resolution ${{ matrix.resolution }}
+        run: uv sync --resolution ${{ matrix.resolution }} --upgrade
       - name: Tests
         run: uv run --no-sync pytest
