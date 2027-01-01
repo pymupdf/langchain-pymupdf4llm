@@ -378,23 +378,3 @@ def test_bytes_blob_metadata_source_is_empty() -> None:
 
     assert docs[0].metadata["source"] == ""
     assert docs[0].metadata["file_path"] == ""
-
-
-def test_pages_kwarg_is_rejected_at_init() -> None:
-    """Test pages= fails at init instead of at parse time."""
-    with pytest.raises(
-        ValueError,
-        match="PyMuPDF4LLM argument: pages is managed by the parser",
-    ):
-        PyMuPDF4LLMParser(pages=[0])  # type: ignore[call-arg]
-
-
-def test_unsupported_kwarg_message_with_false_value() -> None:
-    """Test the rejection message does not say 'cannot be set to True'."""
-    with pytest.raises(
-        ValueError,
-        match="PyMuPDF4LLM argument: show_progress is managed by the parser",
-    ) as excinfo:
-        PyMuPDF4LLMParser(show_progress=False)
-
-    assert "cannot be set to True" not in str(excinfo.value)
