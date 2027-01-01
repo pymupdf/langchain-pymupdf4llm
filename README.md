@@ -81,7 +81,7 @@ print(docs[0].page_content[:100])
 print(docs[0].metadata)
 ```
 
-Use `lazy_load()` to stream documents:
+Use `lazy_load()` to get the pages one at a time. The whole PDF is converted before the first page is returned, so that heading levels match across pages:
 
 ```python
 for doc in loader.lazy_load():
