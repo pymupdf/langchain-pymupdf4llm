@@ -274,11 +274,10 @@ class PyMuPDF4LLMParser(BaseBlobParser):
         with TemporaryDirectory() as temp_dir:
             pymupdf4llm_params["write_images"] = True
             pymupdf4llm_params["image_path"] = temp_dir
-            if not doc.name:
-                # A document opened from a stream has no name, and the legacy
-                # writer builds image file names from it. The images go to a
-                # private temp dir, so any fixed name works.
-                pymupdf4llm_params["filename"] = "document"
+            # With layout off, image file names come from the document name, which
+            # is missing for bytes input and can contain ")", which breaks the image
+            # link. The images go to a private temp dir, so a fixed name is safe.
+            pymupdf4llm_params["filename"] = "document"
             page_content_md = _to_markdown(pymupdf4llm)(
                 doc,
                 pages=[page],
