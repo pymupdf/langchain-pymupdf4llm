@@ -8,7 +8,7 @@ import tempfile
 from collections.abc import Iterator, Mapping
 from pathlib import Path, PurePath
 from typing import Literal
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import requests
 from langchain_core.document_loaders import BaseBlobParser, BaseLoader, Blob
@@ -18,8 +18,33 @@ from langchain_pymupdf4llm.pymupdf4llm_parser import PyMuPDF4LLMParser
 
 _DEFAULT_PAGES_DELIMITER = "\n-----\n\n"
 _REQUEST_TIMEOUT_SECONDS = 30
+_CREDENTIAL_PARAMETER = re.compile(
+    r"x-(amz|goog)-.*|awsaccesskeyid|googleaccessid|signature|sig"
+    r"|key-pair-id|policy|token|access_token|api[-_]?key",
+    re.IGNORECASE,
+)
 
 logger = logging.getLogger(__name__)
+
+
+def _remove_url_credentials(url: str) -> str:
+    """Remove user info and signing or token parameters from a URL.
+
+    The URL is edited as text because parsing and rebuilding it could change
+    the encoding of the parts that are kept.
+    """
+    url, hash_mark, fragment = url.partition("#")
+    url, question_mark, query = url.partition("?")
+    url = re.sub(r"^([^/]*//)[^/]*@", r"\1", url)
+    if question_mark:
+        kept = [
+            parameter
+            for parameter in query.split("&")
+            if not _CREDENTIAL_PARAMETER.fullmatch(unquote(parameter.partition("=")[0]))
+        ]
+        if kept:
+            url += "?" + "&".join(kept)
+    return url + hash_mark + fragment
 
 
 class BasePDFLoader(BaseLoader):
@@ -160,7 +185,10 @@ class PyMuPDF4LLMLoader(BasePDFLoader):
                 kwargs,
             )
         if self.web_path:
-            blob = Blob.from_data(Path(self.file_path).read_bytes(), path=self.web_path)
+            blob = Blob.from_data(
+                Path(self.file_path).read_bytes(),
+                path=_remove_url_credentials(self.web_path),
+            )
         else:
             blob = Blob.from_path(self.file_path)
         yield from self.parser.lazy_parse(blob)
