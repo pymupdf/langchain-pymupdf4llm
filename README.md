@@ -185,6 +185,14 @@ Footers, such as page numbers, are included in the page text by default. To leav
 loader = PyMuPDF4LLMLoader("test.pdf", footer=False)
 ```
 
+### Options that need `use_layout=False`
+
+Some PyMuPDF4LLM options, such as `margins`, `table_strategy`, and `graphics_limit`, work only with `use_layout=False`. With layout on (the default), they have no effect, and a warning names the ignored options.
+
+```python
+loader = PyMuPDF4LLMLoader("test.pdf", use_layout=False, margins=50)
+```
+
 ## Development
 
 Open the workspace in the devcontainer, then install dependencies manually:
