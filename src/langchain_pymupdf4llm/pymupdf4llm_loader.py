@@ -19,8 +19,8 @@ from langchain_pymupdf4llm.pymupdf4llm_parser import PyMuPDF4LLMParser
 _DEFAULT_PAGES_DELIMITER = "\n-----\n\n"
 _REQUEST_TIMEOUT_SECONDS = 30
 _CREDENTIAL_PARAMETER = re.compile(
-    r"x-(amz|goog)-.*|awsaccesskeyid|googleaccessid|signature|sig"
-    r"|key-pair-id|policy|token|access_token|api[-_]?key",
+    r"x-(amz|goog|oss)-.*|(.*[-_])?(token|signature)|sig|jwt"
+    r"|.*accesskeyid|googleaccessid|key-pair-id|api[-_]?key",
     re.IGNORECASE,
 )
 
