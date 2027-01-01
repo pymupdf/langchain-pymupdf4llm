@@ -138,7 +138,8 @@ class PyMuPDF4LLMLoader(BasePDFLoader):
             extract_images: Whether to replace extracted images with parser text.
             images_parser: Image parser required when ``extract_images`` is true.
             use_layout: Whether to enable PyMuPDF4LLM layout mode when available.
-            **pymupdf4llm_kwargs: Extra arguments passed to ``to_markdown``.
+            **pymupdf4llm_kwargs: Extra arguments passed to ``to_markdown``; those
+                that layout mode ignores are named in a logged warning.
         """
         super().__init__(file_path, headers=headers)
         self.parser = PyMuPDF4LLMParser(
