@@ -203,6 +203,10 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                 if len(doc) == 0:
                     message = "The PDF has no pages; it may be damaged."
                     raise ValueError(message)
+                # Layout mode closes image documents itself, which breaks ours.
+                if self.use_layout and (doc.metadata or {}).get("format") == "Image":
+                    message = "Image files are not supported."
+                    raise ValueError(message)
                 doc_metadata = self._extract_metadata(doc, blob)
                 full_content_md: list[str] = []
                 for page_number in range(len(doc)):
