@@ -365,6 +365,10 @@ def test_pdf_with_no_pages_raises_value_error(tmp_path: Path) -> None:
             Blob.from_data((_DOCS_DIR_PATH / "sample.png").read_bytes()),
             id="bytes",
         ),
+        pytest.param(
+            Blob.from_data(b"P6 1 1 255 " + bytes(3), path="pixel.ppm"),
+            id="ppm",
+        ),
     ],
 )
 def test_image_file_raises_value_error(blob: Blob) -> None:
