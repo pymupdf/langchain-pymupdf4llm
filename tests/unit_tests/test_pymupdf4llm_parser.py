@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal, Self, cast
@@ -90,6 +92,28 @@ def test_single_mode_metadata_and_custom_pages_delimiter() -> None:
     assert "Sample Document 1" in doc.page_content
 
 
+@pytest.mark.parametrize("mode", ["page", "single"])
+def test_heading_levels_are_consistent_across_pages(
+    mode: Literal["page", "single"],
+) -> None:
+    """Test a heading style gets the same level on every page."""
+    with pymupdf.open() as pdf:  # type: ignore[no-untyped-call]
+        page = pdf.new_page()
+        page.insert_text((72, 80), "Main Title", fontsize=24, fontname="hebo")
+        page.insert_text((72, 130), "Section One", fontsize=16, fontname="hebo")
+        page.insert_text((72, 160), "Body text of section one.", fontsize=10)
+        page = pdf.new_page()
+        page.insert_text((72, 80), "Section Two", fontsize=16, fontname="hebo")
+        page.insert_text((72, 110), "Body text of section two.", fontsize=10)
+        blob = Blob.from_data(pdf.tobytes())
+
+    docs = PyMuPDF4LLMParser(mode=mode).lazy_parse(blob)
+    lines = "\n".join(doc.page_content for doc in docs).splitlines()
+
+    levels = [line.split()[0] for line in lines if line.startswith("#")]
+    assert levels == ["#", "##", "##"]
+
+
 def test_invalid_mode() -> None:
     """Test that an invalid mode raises ValueError."""
     with pytest.raises(ValueError, match="mode must be single or page"):
@@ -150,6 +174,49 @@ def test_extract_images_escapes_closing_bracket_once() -> None:
     docs = list(parser.lazy_parse(Blob.from_path(_DOCS_DIR_PATH / "sample_1.pdf")))
 
     assert r"![a\]b](#)" in docs[1].page_content
+
+
+def _parse_in_thread(pool: ThreadPoolExecutor, pdf_filename: str) -> list[Document]:
+    """Parse in another thread, so a held lock gives a timeout instead of a hang."""
+    blob = Blob.from_path(_DOCS_DIR_PATH / pdf_filename)
+    parser = PyMuPDF4LLMParser(use_layout=False)
+    return pool.submit(lambda: list(parser.lazy_parse(blob))).result(timeout=3)
+
+
+def test_second_parse_runs_while_first_is_partly_consumed() -> None:
+    """Test an unfinished lazy_parse generator does not block another parse."""
+    blob = Blob.from_path(_DOCS_DIR_PATH / "sample_1.pdf")
+    docs = cast("Generator[Document]", PyMuPDF4LLMParser().lazy_parse(blob))
+
+    # On failure, closing the first generator lets the blocked thread finish.
+    with ThreadPoolExecutor() as pool, closing(docs):
+        next(docs)
+
+        assert len(_parse_in_thread(pool, "text.pdf")) == 1
+
+
+def test_images_parser_can_use_the_pdf_parser() -> None:
+    """Test an images_parser can itself parse a PDF without a deadlock."""
+
+    class NestedParser(BaseBlobParser):
+        """Image parser that parses a PDF with PyMuPDF4LLMParser."""
+
+        def lazy_parse(self, blob: Blob) -> Iterator[Document]:
+            """Return the page count of the nested PDF as image text."""
+            del blob
+            docs = _parse_in_thread(pool, "text.pdf")
+            yield Document(page_content=f"nested pages: {len(docs)}")
+
+    parser = PyMuPDF4LLMParser(
+        extract_images=True,
+        images_parser=NestedParser(),
+        use_layout=False,
+    )
+
+    with ThreadPoolExecutor() as pool:
+        docs = list(parser.lazy_parse(Blob.from_path(_DOCS_DIR_PATH / "sample_1.pdf")))
+
+    assert "![nested pages: 1](#)" in docs[1].page_content
 
 
 @pytest.mark.parametrize(
