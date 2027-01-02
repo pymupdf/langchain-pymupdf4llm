@@ -141,8 +141,10 @@ def test_url_credentials_are_not_in_metadata(
     [
         "s3://bucket/sample.pdf?X-Amz-Signature=SECRET",
         "http:/example.test/sample.pdf?X-Amz-Signature=SECRET",
+        "http:/user:SECRET@example.test/sample.pdf",
+        "https://user:SECRET@example\u2100.test/sample.pdf",
     ],
-    ids=["s3", "mistyped-url"],
+    ids=["s3", "mistyped-url", "mistyped-url-user-info", "invalid-host"],
 )
 def test_url_credentials_are_not_in_validation_errors(url: str) -> None:
     """Verify rejected URLs are reported without their credentials."""
