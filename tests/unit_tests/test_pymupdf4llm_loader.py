@@ -42,6 +42,7 @@ def test_base_loader_rejects_invalid_file_path() -> None:
         ("s3://bucket/key.pdf", True),
         ("not-a-url", False),
         ("/data/file.pdf", False),
+        ("C://Users//me//file.pdf", False),
     ],
 )
 def test_url_validation_helper(url: str, expected: bool) -> None:
@@ -72,10 +73,12 @@ def test_loader_runtime_kwargs_emit_warning(caplog: pytest.LogCaptureFixture) ->
     file_path = _DOCS_DIR_PATH / "sample_1.pdf"
     loader = PyMuPDF4LLMLoader(file_path=file_path, mode="page")
 
-    docs = loader.load(unused_runtime_kwarg=True)
+    docs = loader.load(headers="SECRET")
 
     assert len(docs) == 2
     assert "Runtime arguments passed to `load` are ignored" in caplog.text
+    assert "headers" in caplog.text
+    assert "SECRET" not in caplog.text
 
 
 def test_loader_uses_blob_from_path_for_local_files(

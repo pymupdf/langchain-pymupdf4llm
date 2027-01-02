@@ -487,6 +487,18 @@ def test_text_file_is_still_parsed(tmp_path: Path) -> None:
     assert "Plain text file." in docs[0].page_content
 
 
+def test_total_pages_matches_the_pages_returned_for_html(tmp_path: Path) -> None:
+    """Without layout mode, PyMuPDF4LLM turns an HTML file into one long page."""
+    html_path = tmp_path / "sample.html"
+    html_path.write_text("<p>Hello</p>" * 200)
+
+    docs = list(
+        PyMuPDF4LLMParser(use_layout=False).lazy_parse(Blob.from_path(html_path))
+    )
+
+    assert [doc.metadata["total_pages"] for doc in docs] == [1]
+
+
 def test_parsing_restores_the_global_layout_setting() -> None:
     """Test parsing leaves pymupdf4llm's global layout setting as it was."""
     pymupdf4llm.use_layout(True)
@@ -508,3 +520,13 @@ def test_bytes_blob_metadata_source_is_empty() -> None:
 
     assert docs[0].metadata["source"] == ""
     assert docs[0].metadata["file_path"] == ""
+
+
+def test_path_source_in_blob_metadata_becomes_text() -> None:
+    """Test a Path given as the blob's source is stored as a string."""
+    data = (_DOCS_DIR_PATH / "sample_1.pdf").read_bytes()
+    blob = Blob.from_data(data, metadata={"source": Path("docs/a.pdf")})
+
+    metadata = next(PyMuPDF4LLMParser().lazy_parse(blob)).metadata
+
+    assert metadata["source"] == metadata["file_path"] == str(Path("docs/a.pdf"))
