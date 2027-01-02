@@ -4,7 +4,7 @@ An independent LangChain integration package connecting PyMuPDF4LLM to LangChain
 as a document loader.
 
 [![LangChain v1.0+](https://img.shields.io/badge/LangChain-v1.0+-blue)](https://pypi.org/project/langchain-core/)
-[![PyMuPDF](https://img.shields.io/badge/PyMuPDF-2.2+-blue)](https://pypi.org/project/pymupdf/)
+[![PyMuPDF](https://img.shields.io/badge/PyMuPDF-2.3+-blue)](https://pypi.org/project/pymupdf/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-orange.svg)](LICENSE)
 [![PyPI Downloads](https://static.pepy.tech/badge/langchain-pymupdf4llm/month)](https://pepy.tech/projects/langchain-pymupdf4llm)
@@ -37,7 +37,7 @@ description replacement when an image parser is provided.
 
 - Python 3.11 or higher
 - LangChain Core v1.0.0 or higher
-- PyMuPDF v2.2 or higher (PyMuPDF 2.x includes PyMuPDF4LLM)
+- PyMuPDF v2.3 or higher (PyMuPDF 2.x includes PyMuPDF4LLM)
 
 If you need PyMuPDF 1.x or Python 3.10, use `langchain-pymupdf4llm<2`.
 
@@ -45,8 +45,8 @@ If you need PyMuPDF 1.x or Python 3.10, use `langchain-pymupdf4llm<2`.
 
 Our version number follows the PyMuPDF version a release is built and tested
 against, which is also the minimum PyMuPDF version it needs. A 4th number marks
-our own releases on top of that. For example, `2.2.0` needs PyMuPDF `>=2.2,<3`,
-and `2.2.0.1` is our first fix to it. See [docs/versioning.md](docs/versioning.md).
+our own releases on top of that. For example, `2.3.0` needs PyMuPDF `>=2.3,<3`,
+and `2.3.0.1` would be our first fix to it. See [docs/versioning.md](docs/versioning.md).
 
 ## Installation
 
