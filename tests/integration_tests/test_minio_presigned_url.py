@@ -131,7 +131,7 @@ def test_minio_presigned_url_loads(s3_client: BaseClient) -> None:
     docs = PyMuPDF4LLMLoader(url, use_layout=False).load()
 
     assert len(docs) == 1
-    assert docs[0].metadata["source"] == url
+    assert docs[0].metadata["source"] == url.partition("?")[0]
     assert "extraordinarily" in docs[0].page_content
 
 

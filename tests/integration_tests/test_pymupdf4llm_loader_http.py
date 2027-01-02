@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 import requests
@@ -72,3 +73,63 @@ def test_loader_http_url(monkeypatch: pytest.MonkeyPatch) -> None:
             timeout=loader_module._REQUEST_TIMEOUT_SECONDS,
         ),
     ]
+
+
+@pytest.mark.parametrize(
+    ("url", "expected_source"),
+    [
+        pytest.param(
+            "https://bucket.s3.amazonaws.com/text.pdf?versionId=v1"
+            "&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIA123"
+            "&X-Amz-Security-Token=secret&X-Amz-Signature=secret",
+            "https://bucket.s3.amazonaws.com/text.pdf?versionId=v1",
+            id="s3-v4",
+        ),
+        pytest.param(
+            "https://bucket.s3.amazonaws.com/text.pdf"
+            "?AWSAccessKeyId=AKIA123&Signature=secret",
+            "https://bucket.s3.amazonaws.com/text.pdf",
+            id="s3-v2",
+        ),
+        pytest.param(
+            "https://storage.googleapis.com/bucket/text.pdf"
+            "?X-Goog-Credential=account&X-Goog-Signature=secret",
+            "https://storage.googleapis.com/bucket/text.pdf",
+            id="gcs",
+        ),
+        pytest.param(
+            "https://account.blob.core.windows.net/docs/text.pdf?sig=secret%3D",
+            "https://account.blob.core.windows.net/docs/text.pdf",
+            id="azure",
+        ),
+        pytest.param(
+            "https://example.test/text.pdf"
+            "?id=42&token=secret&name=a%20b&auth_token=secret&empty=#page=1",
+            "https://example.test/text.pdf?id=42&name=a%20b&empty=#page=1",
+            id="tokens-between-other-parameters",
+        ),
+        pytest.param(
+            "https://user:secret@example.test:8443/text.pdf?id=42",
+            "https://example.test:8443/text.pdf?id=42",
+            id="user-and-password",
+        ),
+    ],
+)
+def test_url_credentials_are_not_in_metadata(
+    url: str,
+    expected_source: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test URL credentials are used for the download but kept out of metadata."""
+    response = _FakeResponse(
+        status_code=requests.codes.ok,
+        content=(_DOCS_DIR_PATH / "text.pdf").read_bytes(),
+    )
+    fake_get = Mock(return_value=response)
+    monkeypatch.setattr(requests, "get", fake_get)
+
+    metadata = PyMuPDF4LLMLoader(url, use_layout=False).load()[0].metadata
+
+    assert fake_get.call_args.args == (url,)
+    assert metadata["source"] == expected_source
+    assert metadata["file_path"] == expected_source
