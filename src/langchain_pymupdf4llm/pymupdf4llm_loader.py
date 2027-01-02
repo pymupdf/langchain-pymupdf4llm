@@ -35,7 +35,7 @@ def _remove_url_credentials(url: str) -> str:
     """
     url, hash_mark, fragment = url.partition("#")
     url, question_mark, query = url.partition("?")
-    url = re.sub(r"^([^/]*//)[^/]*@", r"\1", url)
+    url = re.sub(r"^([^/:]*:/*|//)[^/]*@", r"\1", url)
     if question_mark:
         kept = [
             parameter
@@ -119,8 +119,11 @@ class BasePDFLoader(BaseLoader):
     @staticmethod
     def _is_valid_url(url: str) -> bool:
         """Return whether a string is a syntactically valid URL."""
-        parsed = urlparse(url)
-        return bool(parsed.netloc) and bool(parsed.scheme)
+        try:
+            result = urlparse(url)
+        except ValueError:
+            return False
+        return bool(result.netloc) and bool(result.scheme)
 
     @staticmethod
     def _is_s3_url(url: str) -> bool:
