@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import inspect
 import logging
 import re
 import threading
@@ -30,6 +31,8 @@ _UNSUPPORTED_KWARGS = {
     "show_progress",
     "pages",
 }
+# In the signature of PyMuPDF4LLM's layout function, but without any effect.
+_UNUSED_LAYOUT_KWARGS = {"page_width", "page_height", "render_html_tables"}
 _DEFAULT_GRAPHICS_LIMIT = 5000
 # PyMuPDF names most image types "Image", but these separately.
 _IMAGE_FORMATS = {"Image", "BMP", "JBIG2", "PNM", "TIFF"}
@@ -108,6 +111,22 @@ def _to_markdown(module: ModuleType) -> Callable[..., str]:
     return cast("Callable[..., str]", vars(module)["to_markdown"])
 
 
+def _warn_ignored_layout_kwargs(kwargs: Mapping[str, object]) -> None:
+    """Warn about options that PyMuPDF4LLM silently ignores in layout mode."""
+    # There is no public list of layout options, so read the private signature.
+    layout_to_markdown = getattr(_load_pymupdf4llm(), "_layout_to_markdown", None)
+    if layout_to_markdown is None:
+        return
+    # to_markdown handles table_output before calling the layout function.
+    used = {*inspect.signature(layout_to_markdown).parameters, "table_output"}
+    ignored = sorted(kwargs.keys() - (used - _UNUSED_LAYOUT_KWARGS))
+    if ignored:
+        logger.warning(
+            "These options have no effect when use_layout is True: %s",
+            ", ".join(ignored),
+        )
+
+
 class PyMuPDF4LLMParser(BaseBlobParser):
     """Parse a PDF blob into LangChain documents using PyMuPDF4LLM."""
 
@@ -135,7 +154,8 @@ class PyMuPDF4LLMParser(BaseBlobParser):
             pages_delimiter: Delimiter for page content in ``single`` mode.
             images_parser: Image parser required when ``extract_images`` is true.
             use_layout: Whether to enable PyMuPDF4LLM layout mode when available.
-            **pymupdf4llm_kwargs: Extra arguments passed to ``to_markdown``.
+            **pymupdf4llm_kwargs: Extra arguments passed to ``to_markdown``; those that
+                layout mode ignores are named in a logged warning.
         """
         self._validate_init_args(
             extract_images=extract_images,
@@ -143,6 +163,8 @@ class PyMuPDF4LLMParser(BaseBlobParser):
             mode=mode,
             pymupdf4llm_kwargs=pymupdf4llm_kwargs,
         )
+        if use_layout and pymupdf4llm_kwargs:
+            _warn_ignored_layout_kwargs(pymupdf4llm_kwargs)
 
         super().__init__()
         self.mode = mode
