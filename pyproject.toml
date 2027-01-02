@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "langchain-pymupdf4llm"
-version = "2.2.0.1"
+version = "2.3.0"
 description = "An integration package connecting PyMuPDF4LLM to LangChain"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -23,7 +23,7 @@ classifiers = [
 ]
 dependencies = [
   "langchain-core>=1.0.0,<2.0.0",
-  "pymupdf>=2.2.0,<3.0.0",
+  "pymupdf>=2.3.0,<3.0.0",
   "requests>=2.32.0,<3.0.0",
 ]
 
