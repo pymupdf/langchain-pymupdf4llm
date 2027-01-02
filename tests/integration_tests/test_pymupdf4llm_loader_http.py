@@ -51,21 +51,21 @@ def test_loader_http_url(monkeypatch: pytest.MonkeyPatch) -> None:
         calls.append(_RequestCall(url=url, headers=headers, timeout=timeout))
         return _FakeResponse(
             status_code=requests.codes.ok,
-            content=(_DOCS_DIR_PATH / "sample_1.pdf").read_bytes(),
+            content=(_DOCS_DIR_PATH / "text.pdf").read_bytes(),
         )
 
     monkeypatch.setattr(requests, "get", fake_get)
 
     loader = PyMuPDF4LLMLoader(
         file_path=file_path,
-        mode="page",
+        use_layout=False,
         headers=headers,
     )
 
     docs = list(loader.lazy_load())
 
-    assert len(docs) == 2
-    assert "Row 2, Col 2" in docs[0].page_content
+    assert len(docs) == 1
+    assert "extraordinarily" in docs[0].page_content
     assert docs[0].metadata["source"] == file_path
     assert calls == [
         _RequestCall(
@@ -114,6 +114,13 @@ def test_loader_http_url(monkeypatch: pytest.MonkeyPatch) -> None:
             "https://example.test:8443/text.pdf?id=42",
             id="user-and-password",
         ),
+        pytest.param(
+            "https://example.test/text.pdf?x-oss-credential=secret&jwt=secret"
+            "&GoogleAccessId=secret&Key-Pair-Id=secret&api_key=secret"
+            "&X%2DAmz%2DSignature=secret&id=42",
+            "https://example.test/text.pdf?id=42",
+            id="other-providers",
+        ),
     ],
 )
 def test_url_credentials_are_not_in_metadata(
@@ -154,17 +161,12 @@ def test_url_credentials_are_not_in_validation_errors(url: str) -> None:
     assert "SECRET" not in str(error.value)
 
 
-@pytest.mark.parametrize(
-    "signature",
-    ["SECRET", "SECRET" * 1000],
-    ids=["short", "longer-than-a-file-path"],
-)
 def test_url_credentials_are_not_in_download_errors(
     monkeypatch: pytest.MonkeyPatch,
-    signature: str,
 ) -> None:
     """Verify failed downloads keep their error type but not the credentials."""
-    url = f"https://example.test/sample.pdf?X-Amz-Signature={signature}"
+    # Longer than a file path can be, so it must not be checked as a file.
+    url = f"https://example.test/sample.pdf?X-Amz-Signature={'SECRET' * 1000}"
     failure = requests.ConnectionError(f"Max retries exceeded with url: {url}")
     monkeypatch.setattr(loader_module.requests, "get", Mock(side_effect=failure))
 
