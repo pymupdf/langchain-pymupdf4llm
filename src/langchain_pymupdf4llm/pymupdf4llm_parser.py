@@ -8,6 +8,7 @@ import logging
 import re
 import threading
 from collections.abc import Callable, Iterator, Mapping
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -106,9 +107,9 @@ def _load_pymupdf4llm() -> ModuleType:
         raise ImportError(message) from exc
 
 
-def _to_markdown(module: ModuleType) -> Callable[..., str]:
-    """Return the PyMuPDF4LLM to_markdown callable."""
-    return cast("Callable[..., str]", vars(module)["to_markdown"])
+def _to_markdown(module: ModuleType) -> Callable[..., list[dict[str, str]]]:
+    """Return the PyMuPDF4LLM to_markdown callable, typed for page_chunks=True."""
+    return cast("Callable[..., list[dict[str, str]]]", vars(module)["to_markdown"])
 
 
 def _warn_ignored_layout_kwargs(kwargs: Mapping[str, object]) -> None:
@@ -209,10 +210,36 @@ class PyMuPDF4LLMParser(BaseBlobParser):
             raise ValueError(message)
 
     def lazy_parse(self, blob: Blob) -> Iterator[Document]:
-        """Lazily parse a PDF blob."""
-        _load_pymupdf4llm()
+        """Parse a PDF blob into one document per page, or a single document.
 
-        with PyMuPDF4LLMParser._lock, blob.as_bytes_io() as file_path:
+        The whole PDF is converted before the first page is returned, so that
+        heading levels are consistent across pages. Images are still described
+        page by page, as the documents are consumed.
+        """
+        with (
+            TemporaryDirectory() if self.extract_images else nullcontext("")
+        ) as img_dir:
+            # Never yield or call images_parser while holding the lock: both run
+            # code that may start another parse.
+            with PyMuPDF4LLMParser._lock:
+                doc_metadata, pages_md = self._convert(blob, img_dir)
+
+            page_contents = map(self._describe_images, pages_md)
+            if self.mode == "single":
+                yield Document(
+                    page_content=self.pages_delimiter.join(page_contents),
+                    metadata=_validate_metadata(doc_metadata),
+                )
+                return
+            for page_number, page_content in enumerate(page_contents):
+                yield Document(
+                    page_content=page_content,
+                    metadata=_validate_metadata(doc_metadata | {"page": page_number}),
+                )
+
+    def _convert(self, blob: Blob, image_dir: str) -> tuple[Metadata, list[str]]:
+        """Return the PDF's metadata and the Markdown of each page."""
+        with blob.as_bytes_io() as file_path:
             if blob.data is None:
                 doc = pymupdf.open(file_path)  # type: ignore[no-untyped-call]
             else:
@@ -233,32 +260,23 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                     message = "Image files are not supported."
                     raise ValueError(message)
                 doc_metadata = self._extract_metadata(doc, blob)
-                full_content_md: list[str] = []
-                for page_number in range(len(doc)):
-                    all_text_md = self._get_page_content_in_md(doc, page_number)
-                    if self.mode == "page":
-                        yield Document(
-                            page_content=all_text_md,
-                            metadata=_validate_metadata(
-                                doc_metadata | {"page": page_number},
-                            ),
-                        )
-                    else:
-                        full_content_md.append(all_text_md)
+                return doc_metadata, self._get_pages_in_md(doc, image_dir)
 
-                if self.mode == "single":
-                    yield Document(
-                        page_content=self.pages_delimiter.join(full_content_md),
-                        metadata=_validate_metadata(doc_metadata),
-                    )
-
-    def _get_page_content_in_md(
-        self,
-        doc: pymupdf.Document,
-        page: int,
-    ) -> str:
-        """Get one page's content as Markdown."""
+    def _get_pages_in_md(self, doc: pymupdf.Document, image_dir: str) -> list[str]:
+        """Get the Markdown of each page, writing any images to image_dir."""
         pymupdf4llm = _load_pymupdf4llm()
+
+        params: dict[str, object] = {
+            "graphics_limit": _DEFAULT_GRAPHICS_LIMIT,
+            **self.pymupdf4llm_kwargs,
+        }
+        if self.extract_images:
+            params["write_images"] = True
+            params["image_path"] = image_dir
+            # With layout off, image file names come from the document name, which
+            # is missing for bytes input and can contain ")", which breaks the image
+            # link. The images go to a private temp dir, so a fixed name is safe.
+            params["filename"] = "document"
 
         use_layout = getattr(pymupdf4llm, "use_layout", None)
         # use_layout() is a global switch with no public getter, so read the
@@ -268,81 +286,42 @@ class PyMuPDF4LLMParser(BaseBlobParser):
             use_layout(self.use_layout)
 
         try:
-            pymupdf4llm_params: dict[str, object] = {
-                **self.pymupdf4llm_kwargs,
-            }
-            pymupdf4llm_params.setdefault("graphics_limit", _DEFAULT_GRAPHICS_LIMIT)
-
-            if self.extract_images and self.images_parser:
-                return self._get_page_content_with_images(
-                    doc=doc,
-                    page=page,
-                    pymupdf4llm_params=pymupdf4llm_params,
-                )
-
-            return _to_markdown(pymupdf4llm)(
+            chunks = _to_markdown(pymupdf4llm)(
                 doc,
-                pages=[page],
+                page_chunks=True,
                 show_progress=False,
-                **pymupdf4llm_params,
+                **params,
             )
+            return [chunk["text"] for chunk in chunks]
         finally:
             if callable(use_layout) and previous_layout is not None:
                 use_layout(previous_layout)
 
-    def _get_page_content_with_images(
-        self,
-        *,
-        doc: pymupdf.Document,
-        page: int,
-        pymupdf4llm_params: dict[str, object],
-    ) -> str:
-        """Get one page's Markdown and replace image links with parsed image text."""
-        pymupdf4llm = _load_pymupdf4llm()
+    def _describe_images(self, page_content_md: str) -> str:
+        """Replace image links with parsed image text when extracting images."""
+        if not self.extract_images or self.images_parser is None:
+            return page_content_md
 
-        if self.images_parser is None:
-            message = "images_parser must be provided if extract_images is True"
-            raise ValueError(message)
-
-        with TemporaryDirectory() as temp_dir:
-            pymupdf4llm_params["write_images"] = True
-            pymupdf4llm_params["image_path"] = temp_dir
-            # With layout off, image file names come from the document name, which
-            # is missing for bytes input and can contain ")", which breaks the image
-            # link. The images go to a private temp dir, so a fixed name is safe.
-            pymupdf4llm_params["filename"] = "document"
-            page_content_md = _to_markdown(pymupdf4llm)(
-                doc,
-                pages=[page],
-                show_progress=False,
-                **pymupdf4llm_params,
-            )
-
-            for img_path in _find_img_paths_in_md(page_content_md):
-                image_path = Path(img_path)
-                if image_path.exists():
-                    image_blob = Blob.from_path(image_path)
-                    image_doc = next(
-                        self.images_parser.lazy_parse(image_blob),
-                        None,
-                    )
-                    # An image parser that yields nothing leaves the alt text empty.
-                    image_text = (
-                        ""
-                        if image_doc is None
-                        else image_doc.page_content.replace("]", "\\]")
-                    )
-                    img_md = f"![{image_text}](#)"
-                    page_content_md = page_content_md.replace(
-                        f"![]({img_path})",
-                        img_md,
-                    )
-                else:
-                    logger.warning(
-                        "Image path referenced in markdown but not found: %s",
-                        img_path,
-                    )
-
+        for img_path in _find_img_paths_in_md(page_content_md):
+            image_path = Path(img_path)
+            if image_path.exists():
+                image_blob = Blob.from_path(image_path)
+                image_doc = next(self.images_parser.lazy_parse(image_blob), None)
+                # An image parser that yields nothing leaves the alt text empty.
+                image_text = (
+                    ""
+                    if image_doc is None
+                    else image_doc.page_content.replace("]", "\\]")
+                )
+                page_content_md = page_content_md.replace(
+                    f"![]({img_path})",
+                    f"![{image_text}](#)",
+                )
+            else:
+                logger.warning(
+                    "Image path referenced in markdown but not found: %s",
+                    img_path,
+                )
         return page_content_md
 
     def _extract_metadata(self, doc: pymupdf.Document, blob: Blob) -> Metadata:
