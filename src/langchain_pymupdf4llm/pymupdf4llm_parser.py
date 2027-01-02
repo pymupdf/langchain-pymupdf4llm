@@ -259,8 +259,9 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                 if self.use_layout and image_format in _IMAGE_FORMATS:
                     message = "Image files are not supported."
                     raise ValueError(message)
-                doc_metadata = self._extract_metadata(doc, blob)
-                return doc_metadata, self._get_pages_in_md(doc, image_dir)
+                # Converting can change the page count of HTML, text and EPUB files.
+                pages_md = self._get_pages_in_md(doc, image_dir)
+                return self._extract_metadata(doc, blob), pages_md
 
     def _get_pages_in_md(self, doc: pymupdf.Document, image_dir: str) -> list[str]:
         """Get the Markdown of each page, writing any images to image_dir."""
