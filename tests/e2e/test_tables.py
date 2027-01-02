@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ _DOCS_DIR_PATH = Path(__file__).parents[1] / "examples"
 pytestmark = pytest.mark.e2e
 
 
+@cache
 def _load(use_layout: bool) -> str:
     """Load tables.pdf as a single Markdown string."""
     docs = PyMuPDF4LLMLoader(
@@ -42,7 +44,7 @@ def _table_rows(markdown: str) -> list[list[str]]:
 @pytest.mark.parametrize("use_layout", [True, False])
 def test_bordered_table(use_layout: bool) -> None:
     """The bordered table becomes Markdown rows with the right cells."""
-    rows = _table_rows(_load(use_layout))
+    rows = _table_rows(_load(use_layout=use_layout))
 
     assert ["Head A", "Head B", "Head C"] in rows
     assert ["a1", "b1", "c1"] in rows

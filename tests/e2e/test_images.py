@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from langchain_core.document_loaders import BaseBlobParser, Blob
@@ -82,8 +83,11 @@ def test_image_parser_without_output_keeps_document() -> None:
 
 
 @pytest.mark.parametrize("use_layout", [True, False])
-def test_bytes_blob_with_images_is_parsed(use_layout: bool) -> None:
+def test_bytes_blob_with_images_is_parsed(
+    use_layout: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Test a bytes blob (e.g. a URL download) with images is parsed."""
+    monkeypatch.chdir(tmp_path)
     parser = PyMuPDF4LLMParser(
         mode="single",
         extract_images=True,
@@ -93,6 +97,8 @@ def test_bytes_blob_with_images_is_parsed(use_layout: bool) -> None:
 
     docs = list(parser.lazy_parse(Blob.from_data(_IMAGES_PDF.read_bytes())))
 
+    assert docs[0].metadata["source"] == ""
+    assert list(tmp_path.iterdir()) == []
     assert len(docs) == 1
     assert docs[0].page_content.count("![FAKE IMAGE TEXT](#)") == 3
     assert "![](" not in docs[0].page_content
@@ -112,3 +118,15 @@ def test_images_replaced_when_filename_has_parentheses(tmp_path: Path) -> None:
     docs = list(parser.lazy_parse(Blob.from_path(pdf_path)))
 
     assert docs[0].page_content.count("![FAKE IMAGE TEXT](#)") == 3
+
+
+def test_lazy_load_describes_images_page_by_page() -> None:
+    """Test images on later pages are not described before they are needed."""
+    images_parser = Mock(wraps=FakeImageParser())
+    loader = PyMuPDF4LLMLoader(
+        _IMAGES_PDF, extract_images=True, images_parser=images_parser, use_layout=False
+    )
+
+    next(loader.lazy_load())
+
+    assert images_parser.lazy_parse.call_count == 2

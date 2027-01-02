@@ -234,12 +234,7 @@ uv run mypy .
 uv run pre-commit run --all-files
 ```
 
-The default pytest run disables sockets and skips tests marked `network`. To run
-network tests explicitly:
-
-```bash
-uv run --group test python -m pytest --force-enable-socket -m network
-```
+The default pytest run disables sockets.
 
 Docker tests start a real MinIO container and need Docker. To run them:
 

@@ -15,8 +15,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The weekly run looks for problems in new dependency versions, so it skips the
+# jobs that use uv.lock: nothing in them changes without a commit.
 jobs:
   checks:
+    if: ${{ github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -42,6 +45,7 @@ jobs:
         run: uv run --frozen mypy src
 
   tests:
+    if: ${{ github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:

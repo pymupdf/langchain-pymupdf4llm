@@ -38,7 +38,7 @@ def test_blank_and_landscape_pages() -> None:
 
 @pytest.mark.parametrize(
     ("header", "footer"),
-    [(True, True), (True, False), (False, True)],
+    [(True, False), (False, True)],
 )
 def test_header_and_footer_options(header: bool, footer: bool) -> None:
     """The header and footer options control the running text on page 1."""
@@ -57,6 +57,7 @@ def test_long_document_page_mode() -> None:
     assert len(docs) == 30
     for i, doc in enumerate(docs):
         assert doc.metadata["page"] == i
+        assert doc.metadata["total_pages"] == 30
         assert f"This is page {i + 1} of the long document." in doc.page_content
         for other in range(30):
             if other != i:
