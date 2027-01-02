@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import traceback
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -133,3 +134,35 @@ def test_url_credentials_are_not_in_metadata(
     assert fake_get.call_args.args == (url,)
     assert metadata["source"] == expected_source
     assert metadata["file_path"] == expected_source
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "s3://bucket/sample.pdf?X-Amz-Signature=SECRET",
+        "http:/example.test/sample.pdf?X-Amz-Signature=SECRET",
+        "http:/user:SECRET@example.test/sample.pdf",
+        "https://user:SECRET@example\u2100.test/sample.pdf",
+    ],
+    ids=["s3", "mistyped-url", "mistyped-url-user-info", "invalid-host"],
+)
+def test_url_credentials_are_not_in_validation_errors(url: str) -> None:
+    """Verify rejected URLs are reported without their credentials."""
+    with pytest.raises(ValueError, match=r"sample\.pdf") as error:
+        PyMuPDF4LLMLoader(url)
+
+    assert "SECRET" not in str(error.value)
+
+
+def test_url_credentials_are_not_in_download_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify failed downloads keep their error type but not the credentials."""
+    url = "https://example.test/sample.pdf?X-Amz-Signature=SECRET"
+    failure = requests.ConnectionError(f"Max retries exceeded with url: {url}")
+    monkeypatch.setattr(loader_module.requests, "get", Mock(side_effect=failure))
+
+    with pytest.raises(requests.ConnectionError, match=r"sample\.pdf") as error:
+        PyMuPDF4LLMLoader(url)
+
+    assert "SECRET" not in "".join(traceback.format_exception(error.value))

@@ -35,7 +35,7 @@ def _remove_url_credentials(url: str) -> str:
     """
     url, hash_mark, fragment = url.partition("#")
     url, question_mark, query = url.partition("?")
-    url = re.sub(r"^([^/]*//)[^/]*@", r"\1", url)
+    url = re.sub(r"^([^/:]*:/*|//)[^/]*@", r"\1", url)
     if question_mark:
         kept = [
             parameter
@@ -69,8 +69,8 @@ class BasePDFLoader(BaseLoader):
 
         if self._is_s3_url(self.file_path):
             message = (
-                f"s3:// URL {self.file_path} is not supported; "
-                "pass a presigned https URL instead"
+                f"s3:// URL {_remove_url_credentials(self.file_path)} "
+                "is not supported; pass a presigned https URL instead"
             )
             raise ValueError(message)
 
@@ -83,11 +83,18 @@ class BasePDFLoader(BaseLoader):
                 suffix = Path(urlparse(self.file_path).path).name
             temp_pdf = Path(self.temp_dir.name) / f"tmp{suffix}"
             self.web_path = self.file_path
-            response = requests.get(
-                self.file_path,
-                headers=self.headers,
-                timeout=_REQUEST_TIMEOUT_SECONDS,
-            )
+            try:
+                response = requests.get(
+                    self.file_path,
+                    headers=self.headers,
+                    timeout=_REQUEST_TIMEOUT_SECONDS,
+                )
+            except requests.RequestException as exc:
+                # The original message can contain the full URL.
+                message = (
+                    f"Could not download {_remove_url_credentials(self.file_path)}"
+                )
+                raise type(exc)(message) from None
             if response.status_code != requests.codes.ok:
                 message = (
                     "Check the URL of your file; returned status code "
@@ -98,7 +105,10 @@ class BasePDFLoader(BaseLoader):
             temp_pdf.write_bytes(response.content)
             self.file_path = str(temp_pdf)
         elif not Path(self.file_path).is_file():
-            message = f"File path {self.file_path} is not a valid file or URL"
+            message = (
+                f"File path {_remove_url_credentials(self.file_path)} "
+                "is not a valid file or URL"
+            )
             raise ValueError(message)
 
     def __del__(self) -> None:
@@ -109,8 +119,11 @@ class BasePDFLoader(BaseLoader):
     @staticmethod
     def _is_valid_url(url: str) -> bool:
         """Return whether a string is a syntactically valid URL."""
-        parsed = urlparse(url)
-        return bool(parsed.netloc) and bool(parsed.scheme)
+        try:
+            result = urlparse(url)
+        except ValueError:
+            return False
+        return bool(result.netloc) and bool(result.scheme)
 
     @staticmethod
     def _is_s3_url(url: str) -> bool:
