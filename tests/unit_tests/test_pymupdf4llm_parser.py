@@ -357,6 +357,36 @@ def test_pdf_with_no_pages_raises_value_error(tmp_path: Path) -> None:
         list(parser.lazy_parse(Blob.from_path(damaged_path)))
 
 
+@pytest.mark.parametrize(
+    "blob",
+    [
+        pytest.param(Blob.from_path(_DOCS_DIR_PATH / "sample.png"), id="path"),
+        pytest.param(
+            Blob.from_data((_DOCS_DIR_PATH / "sample.png").read_bytes()),
+            id="bytes",
+        ),
+        pytest.param(
+            Blob.from_data(b"P6 1 1 255 " + bytes(3), path="pixel.ppm"),
+            id="ppm",
+        ),
+    ],
+)
+def test_image_file_raises_value_error(blob: Blob) -> None:
+    """Test an image file fails with a clear message."""
+    with pytest.raises(ValueError, match=r"(?i)images? .*not supported"):
+        list(PyMuPDF4LLMParser().lazy_parse(blob))
+
+
+def test_text_file_is_still_parsed(tmp_path: Path) -> None:
+    """Test rejecting images does not reject other non-PDF files."""
+    text_path = tmp_path / "note.txt"
+    text_path.write_text("Plain text file.")
+
+    docs = list(PyMuPDF4LLMParser().lazy_parse(Blob.from_path(text_path)))
+
+    assert "Plain text file." in docs[0].page_content
+
+
 def test_parsing_restores_the_global_layout_setting() -> None:
     """Test parsing leaves pymupdf4llm's global layout setting as it was."""
     pymupdf4llm.use_layout(True)

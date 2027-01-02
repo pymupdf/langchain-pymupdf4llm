@@ -31,6 +31,8 @@ _UNSUPPORTED_KWARGS = {
     "pages",
 }
 _DEFAULT_GRAPHICS_LIMIT = 5000
+# PyMuPDF names most image types "Image", but these separately.
+_IMAGE_FORMATS = {"Image", "BMP", "JBIG2", "PNM", "TIFF"}
 
 logger = logging.getLogger(__name__)
 
@@ -202,6 +204,11 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                     raise ValueError(message)
                 if len(doc) == 0:
                     message = "The PDF has no pages; it may be damaged."
+                    raise ValueError(message)
+                # Layout mode crashes on image files or returns no text for them.
+                image_format = (doc.metadata or {}).get("format")
+                if self.use_layout and image_format in _IMAGE_FORMATS:
+                    message = "Image files are not supported."
                     raise ValueError(message)
                 doc_metadata = self._extract_metadata(doc, blob)
                 full_content_md: list[str] = []
