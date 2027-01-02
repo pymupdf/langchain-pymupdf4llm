@@ -20,7 +20,6 @@ from langchain_core.document_loaders import BaseBlobParser, Blob
 from langchain_core.documents import Document
 
 _DEFAULT_PAGES_DELIMITER = "\n-----\n\n"
-_STD_METADATA_KEYS = {"source", "total_pages", "creationdate", "creator", "producer"}
 _CONFLICTING_IMAGE_KWARGS = {"ignore_images", "ignore_graphics"}
 _UNSUPPORTED_KWARGS = {
     "write_images",
@@ -44,17 +43,6 @@ MetadataValue: TypeAlias = str | int
 Metadata: TypeAlias = dict[str, MetadataValue]
 
 
-def _validate_metadata(metadata: Metadata) -> Metadata:
-    """Validate standard metadata keys and page type."""
-    if not _STD_METADATA_KEYS.issubset(metadata):
-        message = "The PDF parser must valorize the standard metadata."
-        raise ValueError(message)
-    if not isinstance(metadata.get("page", 0), int):
-        message = "The PDF metadata page must be an integer."
-        raise ValueError(message)
-    return metadata
-
-
 def _format_pdf_date(value: str) -> str:
     """Convert PDF date strings to ISO format when possible."""
     try:
@@ -63,31 +51,6 @@ def _format_pdf_date(value: str) -> str:
         )
     except ValueError:
         return value
-
-
-def _purge_metadata(metadata: Mapping[str, object]) -> Metadata:
-    """Purge unwanted metadata keys and normalize key names."""
-    new_metadata: Metadata = {}
-    map_key = {
-        "page_count": "total_pages",
-        "file_path": "source",
-    }
-    for key, raw_value in metadata.items():
-        value = raw_value if isinstance(raw_value, (str, int)) else str(raw_value)
-        normalized_key = key.removeprefix("/")
-        normalized_key = normalized_key.lower()
-
-        if normalized_key in {"creationdate", "moddate"}:
-            new_metadata[normalized_key] = _format_pdf_date(str(value))
-        elif normalized_key in map_key:
-            mapped_key = map_key[normalized_key]
-            new_metadata[mapped_key] = value
-            new_metadata[normalized_key] = value
-        elif isinstance(value, str):
-            new_metadata[normalized_key] = value.strip()
-        else:
-            new_metadata[normalized_key] = value
-    return new_metadata
 
 
 def _find_img_paths_in_md(md_text: str) -> list[str]:
@@ -228,13 +191,13 @@ class PyMuPDF4LLMParser(BaseBlobParser):
             if self.mode == "single":
                 yield Document(
                     page_content=self.pages_delimiter.join(page_contents),
-                    metadata=_validate_metadata(doc_metadata),
+                    metadata=doc_metadata,
                 )
                 return
             for page_number, page_content in enumerate(page_contents):
                 yield Document(
                     page_content=page_content,
-                    metadata=_validate_metadata(doc_metadata | {"page": page_number}),
+                    metadata=doc_metadata | {"page": page_number},
                 )
 
     def _convert(self, blob: Blob, image_dir: str) -> tuple[Metadata, list[str]]:
@@ -259,8 +222,9 @@ class PyMuPDF4LLMParser(BaseBlobParser):
                 if self.use_layout and image_format in _IMAGE_FORMATS:
                     message = "Image files are not supported."
                     raise ValueError(message)
-                doc_metadata = self._extract_metadata(doc, blob)
-                return doc_metadata, self._get_pages_in_md(doc, image_dir)
+                # Converting can change the page count of HTML, text and EPUB files.
+                pages_md = self._get_pages_in_md(doc, image_dir)
+                return self._extract_metadata(doc, blob), pages_md
 
     def _get_pages_in_md(self, doc: pymupdf.Document, image_dir: str) -> list[str]:
         """Get the Markdown of each page, writing any images to image_dir."""
@@ -326,24 +290,17 @@ class PyMuPDF4LLMParser(BaseBlobParser):
 
     def _extract_metadata(self, doc: pymupdf.Document, blob: Blob) -> Metadata:
         """Extract metadata from the PDF document."""
-        raw_metadata: dict[str, object] = {
-            "producer": "PyMuPDF4LLM",
-            "creator": "PyMuPDF4LLM",
-            "creationdate": "",
-            "source": blob.source or "",
-            "file_path": blob.source or "",
+        source = str(blob.source or "")
+        metadata: Metadata = {
+            "source": source,
+            "file_path": source,
             "total_pages": len(doc),
         }
-        doc_metadata = doc.metadata or {}
-        raw_metadata.update(
-            {
-                key: value
-                for key, value in doc_metadata.items()
-                if isinstance(value, (str, int))
-            },
-        )
-        metadata = _purge_metadata(raw_metadata)
-        for key in ("modDate", "creationDate"):
-            if key in doc_metadata:
-                metadata[key] = str(doc_metadata[key])
+        for key, value in (doc.metadata or {}).items():
+            if key in {"creationDate", "modDate"}:
+                # Keep PyMuPDF's date as it is, and add a lowercase key in ISO format.
+                metadata[key] = value
+                metadata[key.lower()] = _format_pdf_date(value)
+            elif value is not None:
+                metadata[key.lower()] = value.strip()
         return metadata

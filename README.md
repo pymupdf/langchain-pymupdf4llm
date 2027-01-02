@@ -103,7 +103,7 @@ loader = GenericLoader(
 
 ### Image options
 
-You can utilize the Langchain Community `LLMImageBlobParser` along with a model to describe sourced images instead of reference them by filename.
+By default, the Markdown has no image links or descriptions. To add a description of each image, pass an image parser, such as the LangChain Community `LLMImageBlobParser`.
 
 For example:
 
@@ -192,6 +192,10 @@ Some PyMuPDF4LLM options, such as `margins`, `table_strategy`, and `graphics_lim
 ```python
 loader = PyMuPDF4LLMLoader("test.pdf", use_layout=False, margins=50)
 ```
+
+### Options you can't pass
+
+The loader and parser set these PyMuPDF4LLM options themselves, so passing one raises a `ValueError`: `pages`, `page_chunks`, `write_images`, `embed_images`, `image_path`, `filename`, `extract_words`, and `show_progress`. With `extract_images=True`, this also applies to `ignore_images` and `ignore_graphics`.
 
 ## Development
 

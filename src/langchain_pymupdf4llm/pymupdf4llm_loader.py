@@ -14,9 +14,11 @@ import requests
 from langchain_core.document_loaders import BaseBlobParser, BaseLoader, Blob
 from langchain_core.documents import Document
 
-from langchain_pymupdf4llm.pymupdf4llm_parser import PyMuPDF4LLMParser
+from langchain_pymupdf4llm.pymupdf4llm_parser import (
+    _DEFAULT_PAGES_DELIMITER,
+    PyMuPDF4LLMParser,
+)
 
-_DEFAULT_PAGES_DELIMITER = "\n-----\n\n"
 _REQUEST_TIMEOUT_SECONDS = 30
 _CREDENTIAL_PARAMETER = re.compile(
     r"x-(amz|goog|oss)-.*|(.*[-_])?(token|signature)|sig|jwt"
@@ -74,7 +76,7 @@ class BasePDFLoader(BaseLoader):
             )
             raise ValueError(message)
 
-        if not Path(self.file_path).is_file() and self._is_valid_url(self.file_path):
+        if self._is_valid_url(self.file_path):
             self.temp_dir: tempfile.TemporaryDirectory[str] = (
                 tempfile.TemporaryDirectory()
             )
@@ -123,7 +125,8 @@ class BasePDFLoader(BaseLoader):
             result = urlparse(url)
         except ValueError:
             return False
-        return bool(result.netloc) and bool(result.scheme)
+        # A one-letter scheme is a Windows drive, as in C://Users//me//file.pdf.
+        return bool(result.netloc) and len(result.scheme) > 1
 
     @staticmethod
     def _is_s3_url(url: str) -> bool:
@@ -196,7 +199,7 @@ class PyMuPDF4LLMLoader(BasePDFLoader):
             logger.warning(
                 "Received runtime arguments %s. Runtime arguments passed to "
                 "`load` are ignored. Pass arguments during initialization instead.",
-                kwargs,
+                ", ".join(kwargs),
             )
         if self.web_path:
             blob = Blob.from_data(

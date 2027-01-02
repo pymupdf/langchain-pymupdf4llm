@@ -154,11 +154,17 @@ def test_url_credentials_are_not_in_validation_errors(url: str) -> None:
     assert "SECRET" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    "signature",
+    ["SECRET", "SECRET" * 1000],
+    ids=["short", "longer-than-a-file-path"],
+)
 def test_url_credentials_are_not_in_download_errors(
     monkeypatch: pytest.MonkeyPatch,
+    signature: str,
 ) -> None:
     """Verify failed downloads keep their error type but not the credentials."""
-    url = "https://example.test/sample.pdf?X-Amz-Signature=SECRET"
+    url = f"https://example.test/sample.pdf?X-Amz-Signature={signature}"
     failure = requests.ConnectionError(f"Max retries exceeded with url: {url}")
     monkeypatch.setattr(loader_module.requests, "get", Mock(side_effect=failure))
 
