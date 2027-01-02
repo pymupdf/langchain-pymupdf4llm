@@ -1058,7 +1058,7 @@ wheels = [
 
 [[package]]
 name = "langchain-pymupdf4llm"
-version = "2.2.0"
+version = "2.2.0.1"
 source = { editable = "." }
 dependencies = [
     { name = "langchain-core" },
